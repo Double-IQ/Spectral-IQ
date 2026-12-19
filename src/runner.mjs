@@ -199,6 +199,7 @@ async function recordMotionDiagnostic(config, check, outputDir, checkIndex) {
 }
 
 async function executeMotionCheck(page, check, config, outputDir, index) {
+  await page.bringToFront();
   if (!check.selector) throw new Error('Motion checks require a target selector; whole-page motion checks are not supported.');
   const firstSeed = check.seed ?? (Math.floor(Math.random() * 0xFFFFFFFF) >>> 0);
   const first = await observeMotion(page, check, outputDir, index, 1, firstSeed);
