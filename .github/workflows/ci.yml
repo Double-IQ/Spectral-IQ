@@ -1,7 +1,7 @@
 name: SpectraIQ CI
 
 concurrency:
-  group: spectraiq-ci-${{ github.ref }}
+  group: spectraiq-ci-${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: true
 
 on:
