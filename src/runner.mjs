@@ -117,8 +117,8 @@ async function observeMotion(page, check, outputDir, checkIndex, round, seed) {
           nextRetained += 1;
         }
       }
-      if (elapsed >= durationMs) break;
-      const nextSample = Math.min(durationMs, nextRetained < schedule.length ? schedule[nextRetained] : durationMs, elapsed + sampleIntervalMs);
+      if (elapsed >= durationMs && nextRetained < schedule.length) continue;
+      const nextSample = Math.min(durationMs, schedule[nextRetained], elapsed + sampleIntervalMs);
       const waitMs = Math.max(25, nextSample - (Date.now() - started));
       const beforeWait = Date.now();
       await page.waitForTimeout(waitMs);
