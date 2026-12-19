@@ -25,6 +25,17 @@
         "type": "url",
         "contains": "/about"
       }
+    },
+    {
+      "name": "Satellite animation advances",
+      "type": "motion",
+      "selector": "#satellite-animation",
+      "expected": "continuous",
+      "durationMs": 30000,
+      "retainedScreenshots": 5,
+      "sampleIntervalMs": 2000,
+      "video": true,
+      "videoDurationMs": 30000
     }
   ],
   "capture": {
