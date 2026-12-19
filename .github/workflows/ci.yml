@@ -24,6 +24,16 @@ jobs:
       - name: Install Chromium for browser integration test
         run: npx playwright install --with-deps chromium
       - name: Run browser runner integration test
+        env:
+          SPECTRAIQ_TEST_EVIDENCE_DIR: spectraiq-test-evidence
         run: npm test
+      - name: Upload browser integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spectraiq-browser-integration-${{ github.run_id }}
+          path: spectraiq-test-evidence/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Validate example profile JSON
         run: node -e "JSON.parse(require('node:fs').readFileSync('spectraiq.config.example.json', 'utf8')); JSON.parse(require('node:fs').readFileSync('schemas/config.schema.json', 'utf8')); console.log('Profile and schema JSON are valid.')"
