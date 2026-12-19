@@ -1,0 +1,20 @@
+{
+  "name": "spectraiq",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Evidence-first browser verification for deployed web applications",
+  "type": "module",
+  "bin": {
+    "spectraiq": "./src/cli.mjs"
+  },
+  "scripts": {
+    "verify": "node src/cli.mjs --config spectraiq.config.json",
+    "check": "node --check src/cli.mjs && node --check src/runner.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright": "^1.57.0"
+  }
+}
