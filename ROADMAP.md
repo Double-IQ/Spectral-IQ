@@ -13,6 +13,7 @@
 - [ ] Validate profile structure and provide actionable configuration errors.
 - [ ] Add reusable browser journeys: navigation, click, fill, select, assertions, and waits.
 - [ ] Capture screenshots at named checkpoints and on failures.
+- [ ] Add motion verification: default 30-second observation, five retained screenshots at irregularly spaced times, lightweight temporary comparisons, target-region masking, and explicit PASS/FAIL/INCONCLUSIVE outcomes. See [MOTION-VERIFICATION.md](MOTION-VERIFICATION.md).
 - [ ] Capture console errors, uncaught exceptions, failed requests, and HTTP failures with configurable policies.
 - [ ] Add retries for transient navigation and deployment delays.
 - [ ] Produce a self-contained HTML report with screenshots visible inline.
