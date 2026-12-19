@@ -34,6 +34,9 @@ test('detects movement inside the selected target and retains irregular screensh
     assert.equal(check.details.rounds[0].captures.length, 5);
     assert.ok(check.details.rounds[0].comparisons.some(item => item.meaningfulChange));
     assert.equal(check.details.rounds[0].seed, 12345);
+    assert.ok(check.details.rounds[0].scheduleMs.every(value => value >= 0 && value <= 2500));
+    const gaps = check.details.rounds[0].scheduleMs.slice(1).map((value, index) => value - check.details.rounds[0].scheduleMs[index]);
+    assert.ok(new Set(gaps).size > 1, 'capture gaps should be irregular');
   });
 });
 test('does not mistake unrelated page activity for target motion; confirms a freeze in a second round', async () => {
@@ -45,6 +48,7 @@ test('does not mistake unrelated page activity for target motion; confirms a fre
     assert.equal(check.status, 'failed', JSON.stringify(check.details)); assert.equal(check.details.rounds.length, 2);
     assert.equal(check.details.rounds[0].meaningfulChanges, 0);
     assert.equal(check.details.rounds[1].meaningfulChanges, 0);
+    assert.ok(check.details.rounds[1].scheduleMs.every(value => value >= 0 && value <= 2500));
     assert.equal(check.details.videoRecorded, undefined);
   });
 });
