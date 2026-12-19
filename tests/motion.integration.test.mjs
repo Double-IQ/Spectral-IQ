@@ -42,7 +42,7 @@ test('does not mistake unrelated page activity for target motion; confirms a fre
   await withFixture(html, async ({ baseUrl, outputDir }) => {
     const report = await verify(baseUrl, outputDir, {});
     const check = report.checks.find(item => item.type === 'motion');
-    assert.equal(check.status, 'failed'); assert.equal(check.details.rounds.length, 2);
+    assert.equal(check.status, 'failed', JSON.stringify(check.details)); assert.equal(check.details.rounds.length, 2);
     assert.equal(check.details.rounds[0].meaningfulChanges, 0);
     assert.equal(check.details.rounds[1].meaningfulChanges, 0);
     assert.equal(check.details.videoRecorded, undefined);
