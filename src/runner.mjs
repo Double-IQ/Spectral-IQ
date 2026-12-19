@@ -67,9 +67,11 @@ function comparePngBuffers(left, right, threshold) {
 }
 
 async function captureTarget(locator, page, maskSelectors = []) {
-  await locator.scrollIntoViewIfNeeded();
+  await locator.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'center' }));
+  const box = await locator.boundingBox();
+  if (!box || box.width < 2 || box.height < 2) throw new Error('Motion target has no measurable visible area.');
   const masks = maskSelectors.map(selector => page.locator(selector));
-  return locator.screenshot({ animations: 'allow', caret: 'hide', mask: masks });
+  return page.screenshot({ clip: box, animations: 'allow', caret: 'hide', mask: masks });
 }
 
 async function observeMotion(page, check, outputDir, checkIndex, round, seed) {
