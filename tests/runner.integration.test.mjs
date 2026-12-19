@@ -29,6 +29,11 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
       response.end(html);
       return;
     }
+    if (request.url === '/status.json') {
+      response.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+      response.end(JSON.stringify({ feed_status: 'online', source_coverage_end: new Date(Date.now() - 600000).toISOString(), detections: [] }));
+      return;
+    }
     response.writeHead(404);
     response.end('Not found');
   });
@@ -57,6 +62,16 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
           type: 'click',
           selector: '#complete',
           then: { type: 'text', selector: '#status', contains: 'Action completed' }
+        },
+        {
+          name: 'JSON API freshness assertions work',
+          type: 'json',
+          path: '/status.json',
+          assertions: [
+            { path: 'feed_status', op: 'equals', value: 'online' },
+            { path: 'source_coverage_end', op: 'maxAgeSeconds', value: 1200 },
+            { path: 'detections', op: 'exists' }
+          ]
         }
       ],
       capture: { fullPage: true, onFailure: true, onSuccess: true }
@@ -66,7 +81,7 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
     const report = await runVerification({ configPath, outputDir, baseUrlOverride: null });
     assert.equal(report.result, 'passed');
     assert.equal(report.summary.failed, 0);
-    assert.equal(report.summary.passed, 3);
+    assert.equal(report.summary.passed, 4);
     assert.ok(report.finalScreenshot, 'final screenshot path should be recorded');
 
     const files = await readdir(outputDir);

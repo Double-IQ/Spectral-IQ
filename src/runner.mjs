@@ -230,9 +230,40 @@ async function executeMotionCheck(page, check, config, outputDir, index) {
   return { status: 'inconclusive', details, reason: details.video ? 'Motion evidence remained ambiguous; a targeted browser video was retained for review.' : 'Motion evidence remained ambiguous and a diagnostic video could not be retained.' };
 }
 
+function readJsonPath(value, path) {
+  return String(path).replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)
+    .reduce((current, key) => current == null ? undefined : current[key], value);
+}
+
 async function executeCheck(page, check, config, outputDir, index) {
   const timeout = check.timeoutMs ?? config.timeoutMs;
   switch (check.type) {
+    case 'json': {
+      const response = await page.request.get(new URL(check.path ?? '/', config.baseUrl).toString(), { timeout });
+      const expected = check.expectedStatus ?? 200;
+      if (response.status() !== expected) throw new Error(`Expected HTTP ${expected}, received ${response.status()}.`);
+      const body = await response.json();
+      const results = [];
+      for (const assertion of check.assertions ?? []) {
+        const actual = readJsonPath(body, assertion.path);
+        let passed = false;
+        if (assertion.op === 'exists') passed = actual !== undefined && actual !== null;
+        else if (assertion.op === 'equals') passed = actual === assertion.value;
+        else if (assertion.op === 'max') passed = Number.isFinite(Number(actual)) && Number(actual) <= Number(assertion.value);
+        else if (assertion.op === 'min') passed = Number.isFinite(Number(actual)) && Number(actual) >= Number(assertion.value);
+        else if (assertion.op === 'maxAgeSeconds') {
+          const timestamp = typeof actual === 'number' ? actual * 1000 : Date.parse(actual);
+          const ageSeconds = (Date.now() - timestamp) / 1000;
+          passed = Number.isFinite(timestamp) && ageSeconds >= -120 && ageSeconds <= Number(assertion.value);
+          results.push({ path: assertion.path, op: assertion.op, ageSeconds: Number.isFinite(ageSeconds) ? Math.round(ageSeconds) : null, passed });
+          if (!passed) throw new Error(`JSON assertion failed: ${assertion.path} age ${Number.isFinite(ageSeconds) ? Math.round(ageSeconds) + 's' : 'invalid'} exceeds allowed ${assertion.value}s.`);
+          continue;
+        } else throw new Error(`Unsupported JSON assertion operator: ${assertion.op}`);
+        results.push({ path: assertion.path, op: assertion.op, passed });
+        if (!passed) throw new Error(`JSON assertion failed: ${assertion.path} ${assertion.op} ${JSON.stringify(assertion.value)} (actual: ${JSON.stringify(actual)}).`);
+      }
+      return { status: response.status(), assertions: results };
+    }
     case 'http': {
       const response = await page.request.get(new URL(check.path ?? '/', config.baseUrl).toString(), { timeout });
       const expected = check.expectedStatus ?? 200;

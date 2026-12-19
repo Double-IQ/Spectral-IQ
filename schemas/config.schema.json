@@ -83,7 +83,8 @@
             "fill",
             "wait",
             "screenshot",
-            "motion"
+            "motion",
+            "json"
           ]
         },
         "path": {
@@ -196,6 +197,33 @@
           "type": "integer",
           "minimum": 100,
           "maximum": 30000
+        },
+        "assertions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "op"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "op": {
+                "enum": [
+                  "exists",
+                  "equals",
+                  "max",
+                  "min",
+                  "maxAgeSeconds"
+                ]
+              },
+              "value": {}
+            },
+            "additionalProperties": false
+          }
         }
       },
       "allOf": [
