@@ -33,6 +33,9 @@ The project is intended to be reusable by independent developers, teams, and org
 - Reusable GitHub Actions workflow and command-line runner.
 - Scheduled checks and post-deployment verification.
 - Optional visual regression comparisons.
+- Motion verification for animated maps, charts, dashboards, and other live interface regions, using configurable observation windows, irregular sampling, and compact screenshot evidence.
+
+See [MOTION-VERIFICATION.md](MOTION-VERIFICATION.md) for the proposed motion-testing design.
 
 ## Initial architecture
 
