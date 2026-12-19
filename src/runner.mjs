@@ -231,7 +231,7 @@ async function executeMotionCheck(page, check, config, outputDir, index) {
 }
 
 function readJsonPath(value, path) {
-  return String(path).replace(/\\[(\\d+)\\]/g, '.$1').split('.').filter(Boolean)
+  return String(path).replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)
     .reduce((current, key) => current == null ? undefined : current[key], value);
 }
 
