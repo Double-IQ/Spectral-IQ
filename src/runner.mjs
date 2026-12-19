@@ -86,6 +86,7 @@ async function observeMotion(page, check, outputDir, checkIndex, round, seed) {
   await mkdir(roundDir, { recursive: true });
   try {
     await locator.waitFor({ state: 'visible', timeout: check.timeoutMs ?? 15000 });
+    await locator.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'center' }));
     const box = await locator.boundingBox();
     if (!box || box.width < 2 || box.height < 2) throw new Error('Motion target has no measurable visible area.');
     const schedule = makeSchedule(durationMs, retainedCount, seed);
@@ -159,7 +160,7 @@ async function recordMotionDiagnostic(config, check, outputDir, checkIndex) {
     await page.goto(config.baseUrl, { waitUntil: 'domcontentloaded', timeout: config.navigationTimeoutMs });
     const target = page.locator(check.selector).first();
     await target.waitFor({ state: 'visible', timeout: check.timeoutMs ?? 15000 });
-    await target.scrollIntoViewIfNeeded();
+    await target.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'center' }));
     await page.evaluate(selector => {
       const target = document.querySelector(selector);
       if (!target) return;
