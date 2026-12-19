@@ -25,8 +25,8 @@ async function verify(baseUrl, outputDir, motionCheck) {
   return runVerification({ configPath, outputDir });
 }
 test('detects movement inside the selected target and retains irregular screenshot evidence', async () => {
-  const html = `<!doctype html><style>#target{width:180px;height:100px;background:#e22;animation:travel .8s linear infinite alternate}
-  @keyframes travel{from{transform:translateX(0)}to{transform:translateX(100px)}}</style><div id="target"></div>`;
+  const html = `<!doctype html><style>#target{position:relative;width:180px;height:100px;overflow:hidden;background:#222}#target span{position:absolute;top:20px;left:0;width:35px;height:60px;background:#e22;animation:travel .8s linear infinite alternate}
+  @keyframes travel{from{transform:translateX(0)}to{transform:translateX(140px)}}</style><div id="target"><span></span></div>`;
   await withFixture(html, async ({ baseUrl, outputDir }) => {
     const report = await verify(baseUrl, outputDir, {});
     const check = report.checks.find(item => item.type === 'motion');
