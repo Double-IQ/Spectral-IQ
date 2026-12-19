@@ -181,7 +181,9 @@ async function executeMotionCheck(page, check, config, outputDir, index) {
   const first = await observeMotion(page, check, outputDir, index, 1, firstSeed);
   const details = { selector: check.selector, expected: check.expected ?? 'continuous', expectedUpdateMs: check.expectedUpdateMs ?? null, rounds: [first], video: null };
   if (first.status === 'inconclusive') return { status: 'inconclusive', details, reason: first.error };
-  if (first.moving) return { status: 'passed', details, reason: 'Meaningful visual change was detected inside the configured target.' };
+  const cadenceExceeded = first.moving && check.expectedUpdateMs && first.longestStaticIntervalMs > check.expectedUpdateMs;
+  if (first.moving && !cadenceExceeded) return { status: 'passed', details, reason: 'Meaningful visual change was detected inside the configured target.' };
+  if (cadenceExceeded) details.videoReason = 'Observed static intervals exceeded the configured expected update cadence.';
 
   const secondSeed = (firstSeed ^ 0x9E3779B9) >>> 0;
   const second = await observeMotion(page, check, outputDir, index, 2, secondSeed);
