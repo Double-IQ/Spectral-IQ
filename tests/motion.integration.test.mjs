@@ -20,7 +20,7 @@ async function verify(baseUrl, outputDir, motionCheck) {
   const configPath = join(outputDir, 'profile.json'); await mkdir(outputDir, { recursive: true });
   await writeFile(configPath, JSON.stringify({ name: 'Motion fixture', baseUrl,
     checks: [{ name: 'Target motion', type: 'motion', selector: '#target', durationMs: 2500,
-      retainedScreenshots: 5, sampleIntervalMs: 250, seed: 12345, video: false, ...motionCheck }],
+      retainedScreenshots: 5, sampleIntervalMs: 250, maxTimerDelayMs: 30000, seed: 12345, video: false, ...motionCheck }],
     capture: { onSuccess: false, onFailure: false } }));
   return runVerification({ configPath, outputDir });
 }
