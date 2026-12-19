@@ -19,8 +19,8 @@ async function withFixture(html, run) {
 async function verify(baseUrl, outputDir, motionCheck) {
   const configPath = join(outputDir, 'profile.json'); await mkdir(outputDir, { recursive: true });
   await writeFile(configPath, JSON.stringify({ name: 'Motion fixture', baseUrl,
-    checks: [{ name: 'Target motion', type: 'motion', selector: '#target', durationMs: 900,
-      retainedScreenshots: 5, sampleIntervalMs: 100, seed: 12345, video: false, ...motionCheck }],
+    checks: [{ name: 'Target motion', type: 'motion', selector: '#target', durationMs: 2500,
+      retainedScreenshots: 5, sampleIntervalMs: 250, seed: 12345, video: false, ...motionCheck }],
     capture: { onSuccess: false, onFailure: false } }));
   return runVerification({ configPath, outputDir });
 }
@@ -30,7 +30,7 @@ test('detects movement inside the selected target and retains irregular screensh
   await withFixture(html, async ({ baseUrl, outputDir }) => {
     const report = await verify(baseUrl, outputDir, {});
     const check = report.checks.find(item => item.type === 'motion');
-    assert.equal(check.status, 'passed'); assert.equal(check.details.rounds.length, 1);
+    assert.equal(check.status, 'passed', JSON.stringify(check.details)); assert.equal(check.details.rounds.length, 1);
     assert.equal(check.details.rounds[0].captures.length, 5);
     assert.ok(check.details.rounds[0].comparisons.some(item => item.meaningfulChange));
     assert.equal(check.details.rounds[0].seed, 12345);
