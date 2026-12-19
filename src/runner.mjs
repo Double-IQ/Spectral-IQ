@@ -121,7 +121,12 @@ async function observeMotion(page, check, outputDir, checkIndex, round, seed) {
       timingDelays.push({ requestedMs: waitMs, actualMs: Date.now() - beforeWait });
     }
     const meaningful = comparisons.filter(item => item.meaningfulChange);
-    const longestStaticIntervalMs = comparisons.filter(item => !item.meaningfulChange).reduce((max, item) => Math.max(max, item.intervalMs), 0);
+    let staticRunMs = 0;
+    let longestStaticIntervalMs = 0;
+    for (const comparison of comparisons) {
+      if (comparison.meaningfulChange) staticRunMs = 0;
+      else { staticRunMs += comparison.intervalMs; longestStaticIntervalMs = Math.max(longestStaticIntervalMs, staticRunMs); }
+    }
     const maxDelay = timingDelays.reduce((max, item) => Math.max(max, item.actualMs - item.requestedMs), 0);
     return {
       round, seed, durationMs: Date.now() - started, scheduleMs: schedule,
