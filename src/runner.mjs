@@ -98,7 +98,7 @@ async function observeMotion(page, check, outputDir, checkIndex, round, seed) {
     let timingDelays = [];
     let visibilityStates = new Set();
     while (nextRetained < schedule.length) {
-      const elapsed = Math.min(Date.now() - started, durationMs);
+      const elapsed = Date.now() - started;
       const visibility = await page.evaluate(() => document.visibilityState);
       visibilityStates.add(visibility);
       const shouldRetain = nextRetained < schedule.length && elapsed >= schedule[nextRetained];
