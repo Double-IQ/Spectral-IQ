@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runVerification } from '../src/runner.mjs';
 
+let fixtureNumber = 0;
 async function withFixture(html, run) {
   const server = createServer((request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(html);
@@ -14,7 +15,15 @@ async function withFixture(html, run) {
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const outputDir = await mkdtemp(join(tmpdir(), 'spectraiq-motion-'));
   try { await run({ baseUrl, outputDir }); }
-  finally { await new Promise(resolve => server.close(resolve)); await rm(outputDir, { recursive: true, force: true }); }
+  finally {
+    if (process.env.SPECTRAIQ_TEST_EVIDENCE_DIR) {
+      const evidenceDir = join(process.env.SPECTRAIQ_TEST_EVIDENCE_DIR, `motion-fixture-${++fixtureNumber}`);
+      await mkdir(evidenceDir, { recursive: true });
+      await cp(outputDir, evidenceDir, { recursive: true });
+    }
+    await new Promise(resolve => server.close(resolve));
+    await rm(outputDir, { recursive: true, force: true });
+  }
 }
 async function verify(baseUrl, outputDir, motionCheck) {
   const configPath = join(outputDir, 'profile.json'); await mkdir(outputDir, { recursive: true });
