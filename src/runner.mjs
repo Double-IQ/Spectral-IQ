@@ -119,8 +119,10 @@ async function observeMotion(page, check, outputDir, checkIndex, round, seed) {
       }
       if (nextRetained >= schedule.length) break;
       if (elapsed >= durationMs && nextRetained < schedule.length) continue;
-      const nextSample = Math.min(durationMs, schedule[nextRetained], elapsed + sampleIntervalMs);
-      const waitMs = Math.max(25, nextSample - (Date.now() - started));
+      const nextScheduledAt = Number.isFinite(schedule[nextRetained]) ? schedule[nextRetained] : durationMs;
+      const nextSample = Math.min(durationMs, nextScheduledAt, elapsed + sampleIntervalMs);
+      const calculatedWait = nextSample - (Date.now() - started);
+      const waitMs = Number.isFinite(calculatedWait) ? Math.max(25, calculatedWait) : 25;
       const beforeWait = Date.now();
       await page.waitForTimeout(waitMs);
       timingDelays.push({ requestedMs: waitMs, actualMs: Date.now() - beforeWait });
@@ -132,13 +134,14 @@ async function observeMotion(page, check, outputDir, checkIndex, round, seed) {
       if (comparison.meaningfulChange) staticRunMs = 0;
       else { staticRunMs += comparison.intervalMs; longestStaticIntervalMs = Math.max(longestStaticIntervalMs, staticRunMs); }
     }
-    const maxDelay = timingDelays.reduce((max, item) => Math.max(max, item.actualMs - item.requestedMs), 0);
+    const validDelays = timingDelays.filter(item => Number.isFinite(item.actualMs) && Number.isFinite(item.requestedMs));
+    const maxDelay = validDelays.reduce((max, item) => Math.max(max, Math.max(0, item.actualMs - item.requestedMs)), 0);
     return {
       round, seed, durationMs: Date.now() - started, scheduleMs: schedule,
       captures: retained, comparisons, meaningfulChanges: meaningful.length,
       longestStaticIntervalMs, visibilityStates: [...visibilityStates],
       maxTimerDelayMs: maxDelay,
-      timingReliable: visibilityStates.has('visible') && maxDelay < (check.maxTimerDelayMs ?? Math.max(5000, sampleIntervalMs * 3)),
+      timingReliable: visibilityStates.has('visible') && validDelays.length === timingDelays.length && maxDelay < (check.maxTimerDelayMs ?? Math.max(5000, sampleIntervalMs * 3)),
       moving: meaningful.length > 0
     };
   } catch (error) {
