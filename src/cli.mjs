@@ -29,7 +29,7 @@ async function main() {
   });
   console.log(`\nSpectraIQ: ${result.summary.passed} passed, ${result.summary.failed} failed, ${result.summary.skipped} skipped`);
   console.log(`Evidence: ${resolve(args.output)}`);
-  if (result.summary.failed > 0) process.exitCode = 1;
+  if (result.summary.failed > 0 || result.summary.inconclusive > 0) process.exitCode = 1;
 }
 
 main().catch(error => {
