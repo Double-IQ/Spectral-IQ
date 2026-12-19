@@ -66,8 +66,9 @@ function comparePngBuffers(left, right, threshold) {
   return { changedRatio: totalPixels ? changedPixels / totalPixels : 0, changedPixels, totalPixels, dimensionsChanged: false };
 }
 
-async function captureTarget(locator, masks = []) {
+async function captureTarget(locator, page, maskSelectors = []) {
   await locator.scrollIntoViewIfNeeded();
+  const masks = maskSelectors.map(selector => page.locator(selector));
   return locator.screenshot({ animations: 'allow', caret: 'hide', mask: masks });
 }
 
@@ -99,7 +100,7 @@ async function observeMotion(page, check, outputDir, checkIndex, round, seed) {
       visibilityStates.add(visibility);
       const shouldRetain = nextRetained < schedule.length && elapsed >= schedule[nextRetained];
       if (shouldRetain || !previous || elapsed - previousAt >= sampleIntervalMs) {
-        const buffer = await captureTarget(locator);
+        const buffer = await captureTarget(locator, page, check.maskSelectors ?? []);
         if (previous) {
           const diff = comparePngBuffers(previous, buffer, pixelThreshold);
           comparisons.push({ atMs: elapsed, intervalMs: elapsed - previousAt, ...diff, meaningfulChange: diff.changedRatio >= changedRatioThreshold });
@@ -162,6 +163,20 @@ async function recordMotionDiagnostic(config, check, outputDir, checkIndex) {
       if (!target) return;
       target.setAttribute('data-spectraiq-video-target', 'true');
       target.scrollIntoView({ block: 'center', inline: 'center' });
+    }, check.selector);
+    await page.evaluate(selector => {
+      const target = document.querySelector(selector);
+      const rect = target.getBoundingClientRect();
+      const cover = (top, left, width, height) => {
+        if (width <= 0 || height <= 0) return;
+        const mask = document.createElement('div');
+        Object.assign(mask.style, { position: 'fixed', zIndex: '2147483647', pointerEvents: 'none', background: '#000', top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px` });
+        document.documentElement.appendChild(mask);
+      };
+      cover(0, 0, innerWidth, rect.top);
+      cover(rect.bottom, 0, innerWidth, innerHeight - rect.bottom);
+      cover(rect.top, 0, rect.left, rect.height);
+      cover(rect.top, rect.right, innerWidth - rect.right, rect.height);
     }, check.selector);
     const start = Date.now();
     while (Date.now() - start < durationMs) await page.waitForTimeout(Math.min(500, durationMs - (Date.now() - start)));
