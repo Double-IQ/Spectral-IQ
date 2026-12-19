@@ -1,0 +1,60 @@
+name: SpectraIQ — Verify deployed site
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: Live website URL to verify
+        required: true
+        type: string
+      config_path:
+        description: Verification profile path
+        required: false
+        default: spectraiq.config.example.json
+        type: string
+  schedule:
+    - cron: '23 */6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Real-browser verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run SpectraIQ
+        env:
+          TARGET_URL: ${{ inputs.target_url || vars.SPECTRAIQ_TARGET_URL }}
+          CONFIG_PATH: ${{ inputs.config_path || 'spectraiq.config.example.json' }}
+        run: |
+          if [ -z "$TARGET_URL" ]; then
+            echo "Set target_url when dispatching, or define SPECTRAIQ_TARGET_URL as a repository variable."
+            exit 2
+          fi
+          node src/cli.mjs --config "$CONFIG_PATH" --base-url "$TARGET_URL" --output spectraiq-report
+
+      - name: Publish screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spectraiq-evidence-${{ github.run_id }}
+          path: spectraiq-report/
+          if-no-files-found: warn
+          retention-days: 14
