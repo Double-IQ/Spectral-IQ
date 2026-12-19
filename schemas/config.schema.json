@@ -191,6 +191,11 @@
           "items": {
             "type": "string"
           }
+        },
+        "maxTimerDelayMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 30000
         }
       },
       "allOf": [
