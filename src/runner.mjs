@@ -319,8 +319,8 @@ export async function runVerification({ configPath, outputDir, baseUrlOverride }
   const pageErrors = [];
   const failedRequests = [];
   const badResponses = [];
-  page.on('console', message => { if (message.type() === 'error') consoleErrors.push({ message: message.text().slice(0, 1000) }); });
-  page.on('pageerror', error => pageErrors.push({ message: error.message.slice(0, 1000) }));
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push({ message: message.text().slice(0, 1000), location: message.location() }); });
+  page.on('pageerror', error => pageErrors.push({ message: error.message.slice(0, 1000), stack: String(error.stack || '').slice(0, 4000) }));
   page.on('requestfailed', request => {
     const failure = request.failure();
     failedRequests.push({ method: request.method(), url: redactUrl(request.url()), error: failure?.errorText ?? 'Request failed' });
