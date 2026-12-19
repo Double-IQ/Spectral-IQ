@@ -185,6 +185,12 @@
             }
           },
           "additionalProperties": false
+        },
+        "maskSelectors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "allOf": [
