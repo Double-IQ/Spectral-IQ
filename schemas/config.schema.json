@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spectraiq.dev/schemas/config.schema.json",
+  "title": "SpectraIQ verification profile",
+  "type": "object",
+  "required": [
+    "baseUrl",
+    "checks"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "baseUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://"
+    },
+    "timeoutMs": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 120000
+    },
+    "navigationTimeoutMs": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 180000
+    },
+    "failOnConsoleError": {
+      "type": "boolean"
+    },
+    "failOnPageError": {
+      "type": "boolean"
+    },
+    "failOnBadResponse": {
+      "type": "boolean"
+    },
+    "ignoreHTTPStatus": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "capture": {
+      "type": "object",
+      "properties": {
+        "fullPage": {
+          "type": "boolean"
+        },
+        "onFailure": {
+          "type": "boolean"
+        },
+        "onSuccess": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/check"
+      }
+    }
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "http",
+            "visible",
+            "text",
+            "url",
+            "click",
+            "fill",
+            "wait",
+            "screenshot",
+            "motion"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "expectedStatus": {
+          "type": "integer"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "contains": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 120000
+        },
+        "then": {
+          "$ref": "#/$defs/check"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 500,
+          "maximum": 120000
+        },
+        "retainedScreenshots": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 20
+        },
+        "sampleIntervalMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 10000
+        },
+        "pixelThreshold": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "changedRatioThreshold": {
+          "type": "number",
+          "minimum": 0.0001,
+          "maximum": 1
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expected": {
+          "enum": [
+            "continuous",
+            "periodic",
+            "changing"
+          ]
+        },
+        "expectedUpdateMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 120000
+        },
+        "video": {
+          "type": "boolean"
+        },
+        "videoDurationMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        },
+        "videoViewport": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 320,
+              "maximum": 1920
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 240,
+              "maximum": 1080
+            }
+          },
+          "additionalProperties": false
+        },
+        "maskSelectors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "maxTimerDelayMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 30000
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "motion"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "selector"
+            ]
+          }
+        }
+      ],
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
