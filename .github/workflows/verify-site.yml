@@ -20,6 +20,7 @@ permissions:
 
 jobs:
   verify:
+    if: github.event_name != 'schedule' || vars.SPECTRAIQ_TARGET_URL != ''
     name: Real-browser verification
     runs-on: ubuntu-latest
     timeout-minutes: 15
