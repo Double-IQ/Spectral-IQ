@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { runVerification } from '../src/runner.mjs';
 
 test('runs a real browser journey and writes inspectable evidence', async () => {
@@ -39,10 +39,14 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
 
   const address = server.address();
   const baseUrl = `http://127.0.0.1:${address.port}`;
-  const outputDir = await mkdtemp(join(tmpdir(), 'spectraiq-evidence-'));
+  const evidenceDir = process.env.SPECTRAIQ_TEST_EVIDENCE_DIR;
+  const outputDir = evidenceDir
+    ? join(evidenceDir, 'browser-integration')
+    : await mkdtemp(join(tmpdir(), 'spectraiq-evidence-'));
   const configPath = join(outputDir, 'profile.json');
 
   try {
+    await mkdir(outputDir, { recursive: true });
     const config = {
       name: 'SpectraIQ controlled fixture',
       baseUrl,
@@ -57,7 +61,6 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
       ],
       capture: { fullPage: true, onFailure: true, onSuccess: true }
     };
-    const { writeFile } = await import('node:fs/promises');
     await writeFile(configPath, JSON.stringify(config));
 
     const report = await runVerification({ configPath, outputDir, baseUrlOverride: null });
@@ -76,6 +79,6 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
     assert.equal(savedReport.name, 'SpectraIQ controlled fixture');
   } finally {
     await new Promise(resolveClose => server.close(resolveClose));
-    await rm(outputDir, { recursive: true, force: true });
+    if (!evidenceDir) await rm(outputDir, { recursive: true, force: true });
   }
 });
