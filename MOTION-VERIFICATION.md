@@ -2,55 +2,76 @@
 
 ## Purpose
 
-A screenshot proves what a page looked like at one instant. It does not prove that an animated or live region is advancing. Motion verification checks that a configured region changes over time, while keeping evidence storage and processing reasonable.
+A screenshot proves what a page looked like at one instant. It does not prove that an animated or live region is advancing. Motion verification checks a specifically configured target region over time, with stronger confirmation before declaring a freeze and targeted video diagnostics only when video can help resolve uncertainty.
 
-## Recommended default
+## Applicability and explicit target
 
-- **Observation window:** 30 seconds.
-- **Retained evidence:** five screenshots, including the beginning and end of the observation.
-- **Capture schedule:** three interior capture times are selected irregularly within the observation window. Do not use a fixed cadence across runs.
-- **Intermediate analysis:** perform lightweight visual comparisons between retained captures. Intermediate samples are temporary and discarded after analysis; they are not stored as evidence images.
-- **Video:** disabled by default. Allow opt-in video or failure-only diagnostic recording.
+Motion/video diagnostics are opt-in per check. A profile must declare:
+- that the check is a motion check;
+- the target element selector or explicit screen region to observe;
+- the expected behaviour and approximate update cadence;
+- optional masks for unrelated dynamic content.
 
-The observation duration, retained capture count, sampling strategy, and comparison thresholds must be configurable per test. Thirty seconds is a sensible default, not a universal requirement.
+A generic page, API, status, text, value, or interaction failure must never trigger motion video. No configured motion target means no motion video. For example, a broken online indicator is investigated through DOM, network, and API evidence; a suspected frozen satellite animation is investigated visually within its map imagery region.
 
-## Why irregular sampling
+## Standard two-round observation
 
-Fixed intervals can repeatedly coincide with similar phases of a looping animation. Irregular capture times reduce that risk and make repeated runs less likely to observe the same phases. Randomisation does not mathematically guarantee detection, so the report must describe the evidence actually collected and avoid claiming certainty.
+Defaults are deliberately accuracy-oriented, not minimum-duration:
+- **Round 1:** 30 seconds, five retained screenshots.
+- **Round 2:** if Round 1 suggests a freeze, observe for another 30 seconds and retain five more screenshots.
+- Each round uses a newly generated irregular schedule. The start and end are included; interior capture times vary between runs and between rounds.
+- Record the actual timestamps and random seed/schedule so the observation can be reproduced.
+- Perform lightweight comparisons between captures. Any temporary/downscaled comparison data is discarded after analysis.
+- Keep all ten retained screenshots when both rounds are needed.
 
-Use a recorded random seed or record the chosen timestamps in the report so a run is reproducible and auditable.
+Two rounds provide 60 seconds of evidence and reduce the chance that one unlucky sampling schedule repeatedly lands on the same phase of a looping animation. They do not mathematically prove that every possible animation is broken; expected cadence and browser health must also be considered.
+
+## Decision and video escalation
+
+1. If Round 1 shows expected movement, report PASS. Do not run Round 2 or record video.
+2. If Round 1 suggests no movement, run Round 2 with a different irregular schedule.
+3. If both rounds show no meaningful movement, the target was continuously observable, and browser timing/visibility were healthy, report FAIL (suspected/confirmed static target according to the configured expectation). **Do not record video merely to reconfirm clear evidence.**
+4. If the two rounds conflict, movement is intermittent, the target is difficult to isolate, browser scheduling was disrupted, or evidence otherwise remains ambiguous, escalate to targeted video diagnostics.
+5. Video is also available when explicitly requested by the user/profile, even if the snapshots appear conclusive.
+
+Video escalation is allowed only for a motion check with a declared target region. Record the actual browser output, not a slideshow assembled from screenshots. Capture only the relevant browser/page context and preserve the original screenshots, both schedules, comparison results, and reason for escalation. Video should be bounded by a configurable duration (30 seconds initially) and retained only when the diagnostic policy says it is useful. If recording cannot resolve the issue, report INCONCLUSIVE rather than guessing.
 
 ## What to compare
 
-- Compare consecutive retained captures and the overall observation, not only the first and last images.
-- Restrict comparisons to the configured target element or screen region.
-- Ignore or mask known dynamic-but-irrelevant areas such as clocks, cursors, blinking indicators, and rotating controls.
-- Where possible, compare the target's rendered visual content rather than the entire page.
-- Use a lightweight downscaled or region-limited representation for temporary comparisons; preserve full-resolution retained screenshots as the inspectable evidence.
-- Distinguish actual visual movement from page repaint noise, antialiasing, and tiny incidental changes using configurable thresholds.
+- Compare consecutive retained captures and each round, not only the first and last images.
+- Restrict analysis to the configured target element or screen region.
+- Mask unrelated dynamic content such as clocks, cursors, blinking indicators, controls, and map labels where appropriate.
+- Prefer rendered visual content within the target over whole-page comparisons.
+- Use region-limited/downscaled representations for lightweight comparisons; retain full-resolution screenshots as evidence.
+- Apply configurable thresholds to avoid treating repaint noise, antialiasing, or tiny incidental changes as meaningful motion.
+- Detect intermittent freezes and distinguish a repeated source frame from a browser that stopped rendering when available evidence permits.
+
+## Expected behaviour and data freshness
+
+Animation health and source-data freshness are separate checks. A weather animation may cycle through already-loaded frames while the upstream satellite feed is stale; conversely, a source may publish a new frame while the display fails to advance. Profiles should declare which behaviour is being tested.
+
+Do not assume every layer changes continuously. A radar sweep, animated precipitation markers, satellite frame player, and source-data timestamp have different expected cadences. A slow or unchanged upstream feed must not be misclassified as a broken local animation.
 
 ## Result semantics
 
-- **PASS:** meaningful changes were detected across the required portions of the observation window, consistent with the configured motion expectation.
-- **FAIL:** the target was available for assessment but remained static, or movement stopped in a way that violates the configured expectation.
-- **INCONCLUSIVE:** the target did not load, was obscured, could not be isolated reliably, or the captured evidence was insufficient to judge.
+- **PASS:** meaningful target movement satisfies the configured expectation.
+- **FAIL:** the target was assessable but remained static or violated the configured movement expectation across the confirmation observations.
+- **INCONCLUSIVE:** the target did not load, was obscured, could not be isolated, browser timing/visibility was unreliable, or the evidence remained ambiguous after permitted diagnostics.
 
-A motion test must not infer that a remote data feed is broken merely because its source has not published a new frame. Profiles should describe the expected behaviour: for example, a locally cycling animation may advance frequently, while an observed satellite layer may update only when new source frames arrive. The test should verify the behaviour actually expected of the interface, not assume every data layer changes continuously.
+Unrelated page changes must never produce a motion PASS.
 
 ## Reporting
 
-Each motion result should include:
-
-- Target selector or region description.
-- Observation duration and browser/viewport details.
-- Actual retained screenshot timestamps and selected random seed.
-- Comparison outcomes for each interval.
-- Thresholds and masks applied.
-- Any console, page, or network errors observed during the same window.
-- Final PASS, FAIL, or INCONCLUSIVE result with a concise reason.
-
-The report must never say an animation is healthy based solely on unrelated page changes.
+Each result should include:
+- target selector/region and expected behaviour/cadence;
+- observation duration, browser and viewport details;
+- actual capture timestamps and schedules for each round;
+- comparison outcomes per interval and thresholds/masks applied;
+- browser visibility and timing diagnostics;
+- console, page, and network errors observed during the observation;
+- whether video escalation occurred and the exact reason;
+- final PASS, FAIL, or INCONCLUSIVE result with a concise evidence-based explanation.
 
 ## Resource policy
 
-Store only the configured retained screenshots by default. Discard temporary comparison samples after analysis. Do not encode or retain video unless explicitly requested or enabled by a diagnostic policy. This keeps routine runs compact while allowing longer observation windows when accuracy matters more than shaving a few seconds off the test.
+Store the configured retained screenshots. Discard temporary comparison samples. Do not encode or retain video during normal successful runs or when two healthy observation rounds clearly establish a static target. Record video only for explicitly requested diagnostics or ambiguous motion results where the configured target makes video relevant. Non-motion failures never trigger video.
