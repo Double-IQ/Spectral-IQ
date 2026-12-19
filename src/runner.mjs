@@ -137,7 +137,7 @@ async function observeMotion(page, check, outputDir, checkIndex, round, seed) {
       captures: retained, comparisons, meaningfulChanges: meaningful.length,
       longestStaticIntervalMs, visibilityStates: [...visibilityStates],
       maxTimerDelayMs: maxDelay,
-      timingReliable: visibilityStates.has('visible') && maxDelay < Math.max(1500, sampleIntervalMs * 2),
+      timingReliable: visibilityStates.has('visible') && maxDelay < (check.maxTimerDelayMs ?? Math.max(5000, sampleIntervalMs * 3)),
       moving: meaningful.length > 0
     };
   } catch (error) {
