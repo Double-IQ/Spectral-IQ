@@ -156,6 +156,31 @@ async function getReport(id) {
   };
 }
 
+async function listEvidenceFiles(directory, prefix = '') {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const absolute = join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await listEvidenceFiles(absolute, relative));
+    else files.push({ name: relative, bytes: (await readFile(absolute)).length });
+  }
+  return files;
+}
+
+async function getScreenshot(id, fileName) {
+  const run = getRun(id);
+  if (run.status !== 'completed') throw new Error('Evidence is available after the run has completed.');
+  if (typeof fileName !== 'string' || !/^[a-zA-Z0-9_./-]+\\.png$/i.test(fileName) || fileName.split('/').includes('..')) {
+    throw new Error('Only PNG screenshot files inside the run evidence directory can be retrieved.');
+  }
+  const path = resolve(run.evidenceDir, fileName);
+  if (!inside(run.evidenceDir, path)) throw new Error('Evidence path is outside the run directory.');
+  const data = await readFile(path);
+  if (data.length > 8 * 1024 * 1024) throw new Error('Screenshot exceeds the 8 MB tool response limit.');
+  return { type: 'image', data: data.toString('base64'), mimeType: 'image/png' };
+}
+
 function createMcpServer() {
   const server = new McpServer({ name: 'spectraiq', version: '0.3.0' });
 
