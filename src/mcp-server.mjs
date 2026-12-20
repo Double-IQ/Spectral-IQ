@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { timingSafeEqual, randomUUID } from 'node:crypto';
-import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, mkdir, writeFile, stat } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
@@ -163,7 +163,7 @@ async function listEvidenceFiles(directory, prefix = '') {
     const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
     const absolute = join(directory, entry.name);
     if (entry.isDirectory()) files.push(...await listEvidenceFiles(absolute, relative));
-    else files.push({ name: relative, bytes: (await readFile(absolute)).length });
+    else files.push({ name: relative, bytes: (await stat(absolute)).size });
   }
   return files;
 }
