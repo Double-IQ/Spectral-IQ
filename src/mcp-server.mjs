@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http';
-import { Readable } from 'node:stream';
 import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { readFile, readdir, mkdir, writeFile, stat } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
