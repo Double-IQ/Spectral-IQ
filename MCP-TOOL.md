@@ -7,7 +7,9 @@ SpectraIQ exposes an authenticated Model Context Protocol (MCP) server so compat
 - `list_profiles`: list registered applications and available checks; does not run anything.
 - `start_verification`: start one explicitly requested run, optionally limited to exact check names. Returns a run ID immediately.
 - `get_run_status`: poll the state of that run.
-- `get_run_report`: retrieve the completed result, individual check outcomes and diagnostic counts.\n- `list_run_evidence`: list generated screenshots, reports, motion captures and videos.\n- `get_run_screenshot`: return a selected PNG screenshot directly as an image.
+- `get_run_report`: retrieve the completed result, individual check outcomes and diagnostic counts.
+- `list_run_evidence`: list generated screenshots, reports, motion captures and videos.
+- `get_run_screenshot`: return a selected PNG screenshot directly as an image.
 
 There are no timers, schedules, background polling loops or automatic production checks in the MCP service. A run starts only after a caller invokes `start_verification`.
 
