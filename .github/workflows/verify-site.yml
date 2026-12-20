@@ -12,15 +12,12 @@ on:
         required: false
         default: spectraiq.config.example.json
         type: string
-  schedule:
-    - cron: '23 */6 * * *'
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    if: github.event_name != 'schedule' || vars.SPECTRAIQ_TARGET_URL != ''
     name: Real-browser verification
     runs-on: ubuntu-latest
     timeout-minutes: 15
