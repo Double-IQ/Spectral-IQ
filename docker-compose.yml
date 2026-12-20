@@ -10,7 +10,7 @@ services:
       SPECTRAIQ_MCP_TRANSPORT: "http"
       SPECTRAIQ_MCP_TOKEN: ${SPECTRAIQ_MCP_TOKEN:?Set a long random SPECTRAIQ_MCP_TOKEN in your environment}
       SPECTRAIQ_PROFILES_DIR: /data/profiles
-      SPECTRAIQ_DATA_DIR: /data
+      SPECTRAIQ_DATA_DIR: /data/run-data
     volumes:
       - ./profiles:/data/profiles:ro
-      - ./spectraiq-data:/data/runs
+      - ./spectraiq-data:/data/run-data
