@@ -28,7 +28,7 @@ test('MCP server advertises on-demand tools and the GaugeIQ profile', async () =
     ]);
 
     const result = await client.callTool({ name: 'list_profiles', arguments: {} });
-    assert.equal(result.isError, undefined);
+    assert.notEqual(result.isError, true);
     const payload = JSON.parse(result.content[0].text);
     const gaugeiq = payload.profiles.find(profile => profile.id === 'gaugeiq');
     assert.ok(gaugeiq, 'GaugeIQ profile should be registered');
