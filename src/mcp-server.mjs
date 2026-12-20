@@ -170,7 +170,7 @@ async function listEvidenceFiles(directory, prefix = '') {
 async function getScreenshot(id, fileName) {
   const run = getRun(id);
   if (run.status !== 'completed') throw new Error('Evidence is available after the run has completed.');
-  if (typeof fileName !== 'string' || !/^[a-zA-Z0-9_./-]+\\.png$/i.test(fileName) || fileName.split('/').includes('..')) {
+  if (typeof fileName !== 'string' || !fileName.toLowerCase().endsWith('.png') || !/^[a-zA-Z0-9_./-]+$/.test(fileName) || fileName.split('/').includes('..')) {
     throw new Error('Only PNG screenshot files inside the run evidence directory can be retrieved.');
   }
   const path = resolve(run.evidenceDir, fileName);
@@ -226,7 +226,8 @@ const mcpHandler = createMcpHandler(createMcpServer, { responseMode: 'json' });
 
 function tokenMatches(request) {
   const expected = process.env.SPECTRAIQ_MCP_TOKEN || '';
-  const supplied = (request.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+  const authorization = request.headers.authorization || '';
+  const supplied = authorization.toLowerCase().startsWith('bearer ') ? authorization.slice(7).trim() : '';
   if (!expected || !supplied) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);
@@ -287,7 +288,7 @@ async function startHttp() {
     }
   });
   httpServer.listen(port, host, () => {
-    process.stderr.write(`SpectraIQ MCP listening on http://${host}:${port}/mcp\\n`);
+    process.stderr.write('SpectraIQ MCP listening on http://' + host + ':' + port + '/mcp' + String.fromCharCode(10));
   });
 }
 
