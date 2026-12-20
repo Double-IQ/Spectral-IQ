@@ -1,6 +1,6 @@
 {
   "name": "spectraiq",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "description": "Evidence-first browser verification for deployed web applications",
   "type": "module",
@@ -9,14 +9,21 @@
   },
   "scripts": {
     "verify": "node src/cli.mjs --config spectraiq.config.json",
-    "check": "node --check src/cli.mjs && node --check src/runner.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "check": "node --check src/cli.mjs && node --check src/runner.mjs && node --check src/mcp-server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "mcp": "node src/mcp-server.mjs",
+    "mcp:http": "node src/mcp-server.mjs --http"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "playwright": "^1.57.0",
-    "pngjs": "^7.0.0"
+    "pngjs": "^7.0.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0"
   }
 }

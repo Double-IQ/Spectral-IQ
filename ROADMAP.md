@@ -47,3 +47,16 @@
 ## Release discipline
 
 A run is only a verification result for the exact URL, commit/deployment, browser, profile, and time recorded in its evidence. A green result must never be presented as proof of checks that were not actually executed.
+
+
+## MCP tool delivery
+
+- [x] Add local stdio MCP server for compatible desktop/agent clients.
+- [x] Add authenticated remote Streamable HTTP MCP endpoint.
+- [x] Expose profile discovery, on-demand run start, status polling, and report retrieval.
+- [x] Restrict execution to named JSON profiles and exact configured check names.
+- [x] Add Docker packaging and deployment guidance.
+- [x] Remove the generic deployed-site scheduled trigger; verification is manual/on-demand.
+- [ ] Add and validate maintained application profiles for each IQ product.
+- [ ] Deploy the remote MCP service behind HTTPS with a strong secret and persistent evidence storage.
+- [ ] Connect the deployed endpoint to a compatible ChatGPT workspace/client and verify the full tool round trip.
