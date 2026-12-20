@@ -37,6 +37,12 @@ The project is intended to be reusable by independent developers, teams, and org
 
 See [MOTION-VERIFICATION.md](MOTION-VERIFICATION.md) for the proposed motion-testing design.
 
+## MCP tool interface
+
+SpectraIQ now includes an MCP server with both local stdio and authenticated remote Streamable HTTP transports. Compatible assistants can list registered application profiles, start a single on-demand run, poll its status, and retrieve its report. Callers can select exact checks by name; they cannot submit arbitrary URLs, paths, shell commands, or scripts.
+
+The MCP service is deliberately **on-demand only**. It has no schedule, timer, or recurring check loop. See [MCP-TOOL.md](MCP-TOOL.md) for local setup, Docker deployment, authentication, and client connection details. The remote endpoint still needs to be deployed and connected to a compatible assistant before it can be called from ChatGPT.
+
 ## Initial architecture
 
 1. **Runner:** a Node.js command-line application that launches Playwright and executes a test profile.
