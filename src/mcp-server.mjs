@@ -219,6 +219,27 @@ function createMcpServer() {
     content: [{ type: 'text', text: JSON.stringify(await getReport(run_id), null, 2) }]
   }));
 
+  server.registerTool('list_run_evidence', {
+    title: 'List run evidence',
+    description: 'List screenshots, reports, motion captures and video files produced by a completed verification run.',
+    inputSchema: z.object({ run_id: z.string().uuid().describe('Run ID returned by start_verification.') })
+  }, async ({ run_id }) => {
+    const run = getRun(run_id);
+    if (run.status !== 'completed') throw new Error('Evidence is available after the run has completed.');
+    return { content: [{ type: 'text', text: JSON.stringify({ runId: run_id, files: await listEvidenceFiles(run.evidenceDir) }, null, 2) }] };
+  });
+
+  server.registerTool('get_run_screenshot', {
+    title: 'Retrieve run screenshot',
+    description: 'Return a PNG screenshot from a completed verification run as an image.',
+    inputSchema: z.object({
+      run_id: z.string().uuid().describe('Run ID returned by start_verification.'),
+      file_name: z.string().min(1).max(240).describe('Relative PNG file name returned by list_run_evidence.')
+    })
+  }, async ({ run_id, file_name }) => ({
+    content: [await getScreenshot(run_id, file_name)]
+  }));
+
   return server;
 }
 
