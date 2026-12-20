@@ -81,6 +81,9 @@ function pruneRuns() {
 }
 
 async function startRun(profileId, checkNames) {
+  if ([...runs.values()].some(run => run.status === 'running')) {
+    throw new Error('A SpectraIQ verification is already running. Wait for it to finish before starting another.');
+  }
   const { config } = await loadProfile(profileId);
   const selected = Array.isArray(checkNames) && checkNames.length
     ? config.checks.filter(check => checkNames.includes(check.name))
