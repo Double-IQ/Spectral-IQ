@@ -328,7 +328,7 @@ export async function runVerification({ configPath, outputDir, baseUrlOverride }
   page.on('response', response => { if (response.status() >= 400) badResponses.push({ status: response.status(), url: redactUrl(response.url()) }); });
 
   const report = {
-    product: 'SpectraIQ', version: '0.2.0', name: config.name ?? 'Unnamed application',
+    product: 'SpectraIQ', version: '0.3.0', name: config.name ?? 'Unnamed application',
     target: redactUrl(config.baseUrl), startedAt: now(), checks: [],
     browser: { name: 'Chromium', version: browser.version() },
     diagnostics: { consoleErrors, pageErrors, failedRequests, badResponses }
