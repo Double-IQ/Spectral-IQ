@@ -11,7 +11,7 @@ test('MCP server advertises on-demand tools and the GaugeIQ profile', async () =
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [serverPath],
-    env: process.env
+    env: Object.fromEntries(Object.entries(process.env).filter(([, value]) => typeof value === 'string'))
   });
 
   try {
@@ -20,8 +20,10 @@ test('MCP server advertises on-demand tools and the GaugeIQ profile', async () =
     const names = tools.map(tool => tool.name).sort();
     assert.deepEqual(names, [
       'get_run_report',
+      'get_run_screenshot',
       'get_run_status',
       'list_profiles',
+      'list_run_evidence',
       'start_verification'
     ]);
 
