@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http';
+import { Readable } from 'node:stream';
 import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { z } from 'zod';
+import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import * as z from 'zod/v4';
 import { runVerification } from './runner.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -38,7 +38,7 @@ async function loadProfile(id) {
   if (!Array.isArray(config.checks) || config.checks.length === 0) {
     throw new Error(`Profile "${id}" does not define any checks.`);
   }
-  return { id, path, config };
+  return { id, config };
 }
 
 async function listProfiles() {
@@ -123,13 +123,13 @@ async function startRun(profileId, checkNames) {
 function getRun(id) {
   safeId(id);
   const run = runs.get(id);
-  if (!run) throw new Error('Run not found in this server session. Start a new run or inspect its persisted evidence on the host.');
+  if (!run) throw new Error('Run not found in this server session. Start a new run or inspect persisted evidence on the host.');
   return run;
 }
 
 async function getReport(id) {
   const run = getRun(id);
-  if (run.status === 'running') throw new Error('The verification is still running. Call get_run_status again shortly.');
+  if (run.status === 'running') throw new Error('Verification is still running. Call get_run_status again shortly.');
   if (run.status === 'error') return { run: trimRun(run), error: run.error };
   const report = JSON.parse(await readFile(join(run.evidenceDir, 'report.json'), 'utf8'));
   return {
@@ -156,66 +156,66 @@ async function getReport(id) {
   };
 }
 
-function textResult(value) {
-  return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] };
-}
-
 function createMcpServer() {
   const server = new McpServer({ name: 'spectraiq', version: '0.3.0' });
 
-  server.tool('list_profiles',
-    'List the configured SpectraIQ application profiles and the checks available in each. Does not run any checks.',
-    {},
-    async () => textResult({ profiles: await listProfiles() })
-  );
+  server.registerTool('list_profiles', {
+    title: 'List SpectraIQ profiles',
+    description: 'List configured application profiles and available checks. This is read-only and does not run checks.',
+    inputSchema: z.object({})
+  }, async () => ({
+    content: [{ type: 'text', text: JSON.stringify({ profiles: await listProfiles() }, null, 2) }]
+  }));
 
-  server.tool('start_verification',
-    'Start an explicitly requested browser verification run for one configured profile. This is on-demand only; it never schedules or repeats checks. Optionally select exact check names.',
-    {
-      profile: z.string().min(1).max(64).describe('Profile ID from list_profiles.'),
+  server.registerTool('start_verification', {
+    title: 'Start on-demand verification',
+    description: 'Start one explicitly requested browser verification run for a configured profile. Nothing is scheduled or repeated. Optionally select exact check names.',
+    inputSchema: z.object({
+      profile: z.string().min(1).max(64).describe('Profile ID returned by list_profiles.'),
       check_names: z.array(z.string().min(1).max(160)).max(50).optional()
-        .describe('Optional exact check names to run. Omit to run all checks in the selected profile.')
-    },
-    async ({ profile, check_names }) => textResult(await startRun(profile, check_names))
-  );
+        .describe('Optional exact check names to run. Omit to run every check in the selected profile.')
+    })
+  }, async ({ profile, check_names }) => ({
+    content: [{ type: 'text', text: JSON.stringify(await startRun(profile, check_names), null, 2) }]
+  }));
 
-  server.tool('get_run_status',
-    'Get the current state and summary of a SpectraIQ run started during this server session.',
-    { run_id: z.string().uuid().describe('Run ID returned by start_verification.') },
-    async ({ run_id }) => textResult(trimRun(getRun(run_id)))
-  );
+  server.registerTool('get_run_status', {
+    title: 'Get verification status',
+    description: 'Get the current state and summary of a run started during this server process.',
+    inputSchema: z.object({ run_id: z.string().uuid().describe('Run ID returned by start_verification.') })
+  }, async ({ run_id }) => ({
+    content: [{ type: 'text', text: JSON.stringify(trimRun(getRun(run_id)), null, 2) }]
+  }));
 
-  server.tool('get_run_report',
-    'Retrieve the completed verification report, individual check outcomes and diagnostic counts for a run.',
-    { run_id: z.string().uuid().describe('Run ID returned by start_verification.') },
-    async ({ run_id }) => textResult(await getReport(run_id))
-  );
+  server.registerTool('get_run_report', {
+    title: 'Get verification report',
+    description: 'Retrieve completed check outcomes and browser diagnostic counts for a SpectraIQ run.',
+    inputSchema: z.object({ run_id: z.string().uuid().describe('Run ID returned by start_verification.') })
+  }, async ({ run_id }) => ({
+    content: [{ type: 'text', text: JSON.stringify(await getReport(run_id), null, 2) }]
+  }));
 
   return server;
 }
 
-async function startStdio() {
-  const server = createMcpServer();
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
-}
+const mcpHandler = createMcpHandler(createMcpServer, { responseMode: 'json' });
 
 function tokenMatches(request) {
   const expected = process.env.SPECTRAIQ_MCP_TOKEN || '';
-  const supplied = (request.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const supplied = (request.headers.authorization || '').replace(/^Bearer\\s+/i, '');
   if (!expected || !supplied) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-async function readJsonBody(request) {
+async function readBody(request) {
   let body = '';
   for await (const chunk of request) {
     body += chunk;
     if (body.length > 1024 * 1024) throw new Error('Request body exceeds 1 MB.');
   }
-  return body ? JSON.parse(body) : undefined;
+  return body;
 }
 
 async function startHttp() {
@@ -224,50 +224,50 @@ async function startHttp() {
   }
   const host = process.env.SPECTRAIQ_MCP_HOST || '127.0.0.1';
   const port = Number(process.env.PORT || process.env.SPECTRAIQ_MCP_PORT || 3333);
-  const httpServer = createServer(async (request, response) => {
-    if (request.method === 'GET' && request.url === '/health') {
-      response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ status: 'ok', service: 'spectraiq-mcp' }));
+  const httpServer = createServer(async (incoming, outgoing) => {
+    if (incoming.method === 'GET' && incoming.url === '/health') {
+      outgoing.writeHead(200, { 'content-type': 'application/json' });
+      outgoing.end(JSON.stringify({ status: 'ok', service: 'spectraiq-mcp' }));
       return;
     }
-    if (request.url !== '/mcp') {
-      response.writeHead(404).end();
+    if (incoming.url !== '/mcp') {
+      outgoing.writeHead(404).end();
       return;
     }
-    if (!tokenMatches(request)) {
-      response.writeHead(401, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ error: 'Unauthorized' }));
+    if (!tokenMatches(incoming)) {
+      outgoing.writeHead(401, { 'content-type': 'application/json' });
+      outgoing.end(JSON.stringify({ error: 'Unauthorized' }));
       return;
     }
-    if (request.method !== 'POST') {
-      response.writeHead(405, { allow: 'POST' }).end();
+    if (incoming.method !== 'POST') {
+      outgoing.writeHead(405, { allow: 'POST' }).end();
       return;
     }
-    let body;
     try {
-      body = await readJsonBody(request);
+      const body = await readBody(incoming);
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(incoming.headers)) {
+        if (value !== undefined && !['connection', 'transfer-encoding', 'host'].includes(key.toLowerCase())) {
+          headers.set(key, Array.isArray(value) ? value.join(', ') : value);
+        }
+      }
+      const request = new Request(`http://localhost${incoming.url}`, {
+        method: 'POST', headers, body, duplex: 'half'
+      });
+      const response = await mcpHandler.fetch(request);
+      outgoing.writeHead(response.status, Object.fromEntries(response.headers.entries()));
+      outgoing.end(Buffer.from(await response.arrayBuffer()));
     } catch (error) {
-      response.writeHead(400, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ error: error.message }));
-      return;
-    }
-    const server = createMcpServer();
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-    try {
-      await server.connect(transport);
-      await transport.handleRequest(request, response, body);
-    } catch (error) {
-      if (!response.headersSent) response.writeHead(500);
-      if (!response.writableEnded) response.end();
-      process.stderr.write(`SpectraIQ MCP request failed: ${error.message}\n`);
+      if (!outgoing.headersSent) outgoing.writeHead(400, { 'content-type': 'application/json' });
+      outgoing.end(JSON.stringify({ error: error.message }));
     }
   });
   httpServer.listen(port, host, () => {
-    process.stderr.write(`SpectraIQ MCP listening on http://${host}:${port}/mcp\n`);
+    process.stderr.write(`SpectraIQ MCP listening on http://${host}:${port}/mcp\\n`);
   });
 }
 
 const mode = process.argv.includes('--http') || process.env.SPECTRAIQ_MCP_TRANSPORT === 'http'
   ? 'http' : 'stdio';
 if (mode === 'http') await startHttp();
-else await startStdio();
+else await serveStdio(createMcpServer);
