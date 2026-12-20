@@ -22,5 +22,8 @@
     "pngjs": "^7.0.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0"
   }
 }
