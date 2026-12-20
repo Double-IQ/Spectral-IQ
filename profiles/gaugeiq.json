@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "GaugeIQ production satellite map, precipitation, lightning and animation verification",
+  "baseUrl": "https://weather.bichet.co.za",
+  "timeoutMs": 20000,
+  "navigationTimeoutMs": 45000,
+  "failOnConsoleError": false,
+  "failOnPageError": true,
+  "failOnBadResponse": false,
+  "capture": {
+    "fullPage": true,
+    "onFailure": true,
+    "onSuccess": true
+  },
+  "checks": [
+    {
+      "name": "Dashboard responds",
+      "type": "http",
+      "path": "/",
+      "expectedStatus": 200
+    },
+    {
+      "name": "Latest GaugeIQ release has its verified install package and checksum",
+      "type": "json",
+      "path": "/api/update-check.php",
+      "assertions": [
+        {
+          "path": "latest_version",
+          "op": "exists"
+        },
+        {
+          "path": "package_ready",
+          "op": "equals",
+          "value": true
+        }
+      ]
+    },
+    {
+      "name": "Prepared EUMETSAT frames API responds",
+      "type": "http",
+      "path": "/api/weather-map-frames.php",
+      "expectedStatus": 200
+    },
+    {
+      "name": "Prepared EUMETSAT observations are current",
+      "type": "json",
+      "path": "/api/weather-map-frames.php?location_id=1",
+      "assertions": [
+        {
+          "path": "source",
+          "op": "equals",
+          "value": "EUMETSAT"
+        },
+        {
+          "path": "frames.length",
+          "op": "equals",
+          "value": 4
+        },
+        {
+          "path": "frames.0.time",
+          "op": "exists"
+        },
+        {
+          "path": "frames.3.time",
+          "op": "exists"
+        },
+        {
+          "path": "frames.0.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.0.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.0.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
+          "path": "frames.3.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
+          "path": "diagnostics.latestCommonAgeMinutes",
+          "op": "max",
+          "value": 45
+        },
+        {
+          "path": "frames.1.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.1.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.1.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
+          "path": "frames.2.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.2.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.2.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
+          "path": "frames.3.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.3.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        }
+      ]
+    },
+    {
+      "name": "EUMETSAT prefetch status API responds",
+      "type": "http",
+      "path": "/api/weather-map-prefetch-status.php",
+      "expectedStatus": 200
+    },
+    {
+      "name": "EUMETSAT server prefetch completed recently",
+      "type": "json",
+      "path": "/api/weather-map-prefetch-status.php",
+      "assertions": [
+        {
+          "path": "status",
+          "op": "equals",
+          "value": "complete"
+        },
+        {
+          "path": "finished_at",
+          "op": "maxAgeSeconds",
+          "value": 3600
+        }
+      ]
+    },
+    {
+      "name": "Satellite map section is present",
+      "type": "visible",
+      "selector": "#weatherMapView"
+    },
+    {
+      "name": "Map renderer is visible",
+      "type": "visible",
+      "selector": "#map canvas",
+      "timeoutMs": 30000
+    },
+    {
+      "name": "Map server status is visible",
+      "type": "visible",
+      "selector": "#map-server-status"
+    },
+    {
+      "name": "Satellite feed delay indicator is present",
+      "type": "visible",
+      "selector": "#weatherMapFeedDelay"
+    },
+    {
+      "name": "EOx basemap native z3 tile endpoint responds",
+      "type": "http",
+      "path": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/3/4/4.jpg",
+      "expectedStatus": 200
+    },
+    {
+      "name": "Allow map and observation layers to initialise",
+      "type": "wait",
+      "ms": 10000
+    },
+    {
+      "name": "Map server reports online",
+      "type": "text",
+      "selector": "#map-server-status",
+      "contains": "ONLINE",
+      "timeoutMs": 30000
+    },
+    {
+      "name": "Satellite animation advances inside the map viewport",
+      "type": "motion",
+      "selector": "#map canvas",
+      "expected": "continuous",
+      "expectedUpdateMs": 30000,
+      "durationMs": 30000,
+      "retainedScreenshots": 5,
+      "sampleIntervalMs": 2000,
+      "pixelThreshold": 24,
+      "changedRatioThreshold": 0.002,
+      "video": true,
+      "videoDurationMs": 30000,
+      "maxTimerDelayMs": 30000
+    },
+    {
+      "name": "Satellite precipitation toggle is visible",
+      "type": "visible",
+      "selector": "#weatherMapPrecipitationToggle"
+    },
+    {
+      "name": "Independent observed lightning toggle is visible",
+      "type": "visible",
+      "selector": "#weatherMapLightningToggle"
+    },
+    {
+      "name": "Lightning feed health indicator is visible",
+      "type": "visible",
+      "selector": "#weatherMapLightningHealth"
+    },
+    {
+      "name": "Observed MTG-LI lightning feed is fresh",
+      "type": "json",
+      "path": "/api/weather-map-lightning.php?location_id=1",
+      "assertions": [
+        {
+          "path": "status",
+          "op": "equals",
+          "value": "ok"
+        },
+        {
+          "path": "feed_status",
+          "op": "equals",
+          "value": "online"
+        },
+        {
+          "path": "source_age_seconds",
+          "op": "max",
+          "value": 1800
+        },
+        {
+          "path": "generated_at",
+          "op": "exists"
+        },
+        {
+          "path": "count",
+          "op": "exists"
+        },
+        {
+          "path": "detections",
+          "op": "exists"
+        }
+      ]
+    },
+    {
+      "name": "Satellite map has four real observation frames including the final frame",
+      "type": "json",
+      "path": "/api/weather-map-frames.php?location_id=1",
+      "assertions": [
+        {
+          "path": "frames.length",
+          "op": "equals",
+          "value": 4
+        },
+        {
+          "path": "frames.0.time",
+          "op": "exists"
+        },
+        {
+          "path": "frames.3.time",
+          "op": "exists"
+        },
+        {
+          "path": "frames.3.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.3.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.3.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        }
+      ]
+    }
+  ]
+}
