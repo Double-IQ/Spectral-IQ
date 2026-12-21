@@ -34,6 +34,7 @@ node src/cli.mjs --config path/to/profile.json --base-url https://example.com --
 
 ```sh
 npm run check
+npm run docs:check
 npx playwright install chromium
 npm test
 ```
