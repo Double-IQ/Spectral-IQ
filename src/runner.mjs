@@ -235,9 +235,71 @@ function readJsonPath(value, path) {
     .reduce((current, key) => current == null ? undefined : current[key], value);
 }
 
+function readRasterDimensions(body) {
+  const bytes = Buffer.from(body);
+  const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(pngSignature)) {
+    return { format: 'png', width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  }
+  if (bytes.length >= 4 && bytes[0] === 0xFF && bytes[1] === 0xD8) {
+    const startOfFrame = new Set([0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF]);
+    let offset = 2;
+    while (offset + 4 <= bytes.length) {
+      if (bytes[offset] !== 0xFF) { offset += 1; continue; }
+      while (bytes[offset] === 0xFF) offset += 1;
+      const marker = bytes[offset++];
+      if (marker === 0xD8 || marker === 0xD9 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue;
+      if (offset + 2 > bytes.length) break;
+      const segmentLength = bytes.readUInt16BE(offset);
+      if (segmentLength < 2 || offset + segmentLength > bytes.length) break;
+      if (startOfFrame.has(marker) && segmentLength >= 7) {
+        return { format: 'jpeg', height: bytes.readUInt16BE(offset + 3), width: bytes.readUInt16BE(offset + 5) };
+      }
+      offset += segmentLength;
+    }
+  }
+  throw new Error('Raster response is not a supported PNG or JPEG image.');
+}
+
 async function executeCheck(page, check, config, outputDir, index) {
   const timeout = check.timeoutMs ?? config.timeoutMs;
   switch (check.type) {
+    case 'raster': {
+      const url = new URL(check.path ?? '/', config.baseUrl);
+      let frameTime = null;
+      if (check.frameApiPath) {
+        const frameResponse = await page.request.get(new URL(check.frameApiPath, config.baseUrl).toString(), { timeout });
+        const expectedFrameStatus = check.frameApiExpectedStatus ?? 200;
+        if (frameResponse.status() !== expectedFrameStatus) {
+          throw new Error(`Frame API expected HTTP ${expectedFrameStatus}, received ${frameResponse.status()}.`);
+        }
+        const frameData = await frameResponse.json();
+        frameTime = readJsonPath(frameData, check.frameTimePath ?? 'frames.0.time');
+        if (frameTime == null || frameTime === '') throw new Error('Frame API did not return the requested observation timestamp.');
+        url.searchParams.set(check.frameTimeParam ?? 'time', String(frameTime));
+      }
+      for (const [key, value] of Object.entries(check.params ?? {})) url.searchParams.set(key, String(value));
+      const response = await page.request.get(url.toString(), { timeout });
+      const expectedStatus = check.expectedStatus ?? 200;
+      if (response.status() !== expectedStatus) throw new Error(`Raster expected HTTP ${expectedStatus}, received ${response.status()}.`);
+      const contentType = response.headers()['content-type'] ?? '';
+      if (check.expectedContentType && !contentType.toLowerCase().includes(check.expectedContentType.toLowerCase())) {
+        throw new Error(`Raster content type ${contentType || 'missing'} does not include ${check.expectedContentType}.`);
+      }
+      const dimensions = readRasterDimensions(await response.body());
+      const expectedWidth = check.expectedWidth;
+      const expectedHeight = check.expectedHeight;
+      if ((expectedWidth != null && dimensions.width !== expectedWidth) ||
+          (expectedHeight != null && dimensions.height !== expectedHeight)) {
+        throw new Error(`Raster dimensions were ${dimensions.width}x${dimensions.height}; expected ${expectedWidth ?? 'any'}x${expectedHeight ?? 'any'}.`);
+      }
+      return {
+        status: response.status(), url: redactUrl(response.url()), contentType,
+        bytes: Number(response.headers()['content-length']) || null,
+        ...dimensions, expectedWidth: expectedWidth ?? null, expectedHeight: expectedHeight ?? null,
+        frameTime
+      };
+    }
     case 'json': {
       const response = await page.request.get(new URL(check.path ?? '/', config.baseUrl).toString(), { timeout });
       const expected = check.expectedStatus ?? 200;
