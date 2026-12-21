@@ -397,12 +397,24 @@ export async function runVerification({ configPath, outputDir, baseUrlOverride }
   };
 
   try {
-    const response = await page.goto(config.baseUrl, { waitUntil: 'domcontentloaded' });
-    report.navigation = { status: response?.status() ?? null, url: redactUrl(page.url()) };
-    report.checks.push(!response || response.status() >= 400
-      ? { name: 'Initial page navigation', type: 'navigation', status: 'failed', error: `Navigation returned HTTP ${response?.status() ?? 'no response'}` }
-      : { name: 'Initial page navigation', type: 'navigation', status: 'passed', details: { status: response.status() } });
+    try {
+      const response = await page.goto(config.baseUrl, { waitUntil: 'domcontentloaded' });
+      report.navigation = { status: response?.status() ?? null, url: redactUrl(page.url()) };
+      report.checks.push(!response || response.status() >= 400
+        ? { name: 'Initial page navigation', type: 'navigation', status: 'failed', error: `Navigation returned HTTP ${response?.status() ?? 'no response'}` }
+        : { name: 'Initial page navigation', type: 'navigation', status: 'passed', details: { status: response.status() } });
+    } catch (error) {
+      report.navigation = { status: null, url: redactUrl(page.url()), error: error.message };
+      report.checks.push({
+        name: 'Initial page navigation',
+        type: 'navigation',
+        status: 'failed',
+        error: `Navigation could not complete: ${error.message}`
+      });
+    }
 
+    // A failed page navigation must not suppress API checks or the remaining
+    // browser assertions. page.request remains usable even when goto fails.
     for (let index = 0; index < config.checks.length; index += 1) {
       const check = config.checks[index];
       const item = { name: check.name ?? `${check.type} check ${index + 1}`, type: check.type, status: 'passed', startedAt: now() };
