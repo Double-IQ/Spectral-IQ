@@ -1,21 +1,34 @@
-# SpectraIQ MCP tool
+# SpectraIQ MCP
 
-SpectraIQ exposes an authenticated Model Context Protocol (MCP) server so compatible assistants and agent clients can run diagnostics on demand.
+SpectraIQ provides six tools for compatible MCP clients. They run checks only when explicitly requested.
 
-## Tools exposed
+## Available tools
 
-- `list_profiles`: list registered applications and available checks; does not run anything.
-- `start_verification`: start one explicitly requested run, optionally limited to exact check names. Returns a run ID immediately.
-- `get_run_status`: poll the state of that run.
-- `get_run_report`: retrieve the completed result, individual check outcomes and diagnostic counts.
-- `list_run_evidence`: list generated screenshots, reports, motion captures and videos.
-- `get_run_screenshot`: return a selected PNG screenshot directly as an image.
+| Tool | Purpose |
+|---|---|
+| `list_profiles` | List profiles and checks; read-only. |
+| `start_verification` | Start one run for a named profile, optionally selecting exact checks. |
+| `get_run_status` | Read the run state. |
+| `get_run_report` | Read completed results and diagnostic counts. |
+| `list_run_evidence` | List screenshots and other evidence. |
+| `get_run_screenshot` | Return a PNG screenshot. |
 
-There are no timers, schedules, background polling loops or automatic production checks in the MCP service. A run starts only after a caller invokes `start_verification`.
+There are no schedules or background verification loops. Only `start_verification` starts a run.
 
-## Local stdio mode
+## Hosted service
 
-Requirements: Node.js 20+, installed dependencies, and Chromium installed through Playwright.
+The MCP service is already deployed on Railway:
+
+- MCP endpoint: `https://spectraiq-mcp-production.up.railway.app/mcp`
+- Health check: `https://spectraiq-mcp-production.up.railway.app/health`
+- Transport: Streamable HTTP
+- Authentication: HTTP bearer token
+
+In your MCP client, add the endpoint above and configure the existing `SPECTRAIQ_MCP_TOKEN` as a secret. Do not paste the token into a chat, repository, profile, or shared document. Access to custom MCP connectors depends on the client and account/workspace capabilities.
+
+## Run locally with stdio
+
+Requirements: Node.js 20+, npm and Playwright Chromium.
 
 ```sh
 npm install
@@ -23,25 +36,31 @@ npx playwright install chromium
 node src/mcp-server.mjs
 ```
 
-Configure an MCP-compatible local client to launch `node` with the absolute path to `src/mcp-server.mjs` as its argument. Set `SPECTRAIQ_PROFILES_DIR` and `SPECTRAIQ_DATA_DIR` if profiles and evidence should live elsewhere.
+Configure your local MCP client to launch Node.js with the absolute path to `src/mcp-server.mjs`.
 
-## Remote Streamable HTTP mode
+## Self-host with Docker
 
-The HTTP transport is intended for a private hosted MCP endpoint.
+Create a strong token and start the service:
 
 ```sh
 export SPECTRAIQ_MCP_TOKEN="$(openssl rand -hex 32)"
 docker compose up -d --build
 ```
 
-The endpoint is `http://localhost:3333/mcp`; the unauthenticated health endpoint is `/health`. Send the token as an HTTP bearer token. Put the service behind HTTPS at the hosting layer before exposing it outside a trusted private network.
+The local endpoint is `http://localhost:3333/mcp`; health is `/health`. Put any public deployment behind HTTPS.
 
-Required secret: `SPECTRAIQ_MCP_TOKEN` (at least 32 characters). Optional settings: `PORT`, `SPECTRAIQ_MCP_HOST`, `SPECTRAIQ_MCP_PORT`, `SPECTRAIQ_PROFILES_DIR`, `SPECTRAIQ_DATA_DIR`, and `SPECTRAIQ_MAX_RUNS`.
+Important settings:
 
-Mount profiles read-only. Only named JSON profiles in that directory can be executed; tool callers cannot submit arbitrary URLs, local paths, commands or scripts. The server keeps run status in memory for the life of the process and writes reports/evidence to the configured data directory. Persist that directory with a volume.
+- `SPECTRAIQ_MCP_TOKEN`: required for HTTP mode; at least 32 characters.
+- `SPECTRAIQ_PROFILES_DIR`: directory containing named JSON profiles.
+- `SPECTRAIQ_DATA_DIR`: report and evidence directory; persist it on a volume.
+- `PORT`: HTTP listen port (Railway supplies this).
+- `SPECTRAIQ_MAX_RUNS`: maximum completed run records retained in memory.
 
-## ChatGPT connection
+Profiles are read from the configured profile directory. Callers cannot submit arbitrary URLs, file paths, shell commands or scripts.
 
-For ChatGPT clients that support remote MCP connectors, configure the hosted HTTPS endpoint and bearer-token authentication. Availability of custom MCP connectors depends on the ChatGPT workspace and plan. The server implementation is independent of ChatGPT and also works with compatible MCP clients.
+## Run lifecycle and limits
 
-The MCP endpoint is not yet deployed by this repository. Building the server and Docker image does not itself create a publicly reachable service or connect it to a ChatGPT account.
+Run status and run IDs are held in process memory. A service restart clears that in-memory history; saved reports and evidence remain in the data directory if it is persisted. Only one verification can run at a time.
+
+A motion PASS means the selected region changed according to its configured thresholds. It does not prove fresh source data; use separate timestamp/API checks for freshness.

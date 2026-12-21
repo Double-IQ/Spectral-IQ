@@ -1,62 +1,40 @@
-# SpectraIQ Roadmap
+# SpectraIQ roadmap
 
-**Product promise:** real browser evidence for the application people actually use.
+**Promise:** evidence from the application people actually use.
 
-## Milestone 0 — Project foundation
-- [x] Establish product identity and evidence-first principles.
-- [x] Define the first portable verification profile.
-- [x] Add an initial Playwright runner and GitHub Actions entry point.
-- [ ] Validate the runner against a controlled demo application.
-- [ ] Add automated unit tests and CI checks.
+## Delivered
 
-## Milestone 1 — Reliable verification engine
-- [ ] Validate profile structure and provide actionable configuration errors.
-- [ ] Add reusable browser journeys: navigation, click, fill, select, assertions, and waits.
-- [ ] Capture screenshots at named checkpoints and on failures.
-- [ ] Add target-scoped motion verification: two 30-second rounds of five irregularly timed retained screenshots when the first round suggests a freeze; lightweight intermediate comparisons; region isolation/masking; and PASS/FAIL/INCONCLUSIVE outcomes. Escalate to bounded video only when the two rounds leave motion behaviour ambiguous (or when explicitly requested). Non-motion failures never trigger video. See [MOTION-VERIFICATION.md](MOTION-VERIFICATION.md).
-- [ ] Capture console errors, uncaught exceptions, failed requests, and HTTP failures with configurable policies.
-- [ ] Add retries for transient navigation and deployment delays.
-- [ ] Produce a self-contained HTML report with screenshots visible inline.
-- [ ] Add trace capture on failure and make evidence easy to inspect.
+- [x] Playwright Chromium runner, CLI and JSON profiles.
+- [x] Browser, page, HTTP/API, selector, text and raster checks.
+- [x] Screenshots, structured reports and browser diagnostics.
+- [x] Target-scoped motion verification with PASS / FAIL / INCONCLUSIVE outcomes.
+- [x] Two-round motion sampling and bounded video diagnostics.
+- [x] GitHub Actions CI and manual deployed-site verification.
+- [x] MCP server with local stdio and authenticated remote HTTP transports.
+- [x] Six MCP tools for profile discovery, on-demand runs, reports and evidence.
+- [x] Railway deployment with persistent evidence storage.
+- [x] GaugeIQ production profile and manual-only integration workflow.
 
-## Milestone 2 — Reusable GitHub integration
-- [ ] Publish a reusable workflow that other repositories can call.
-- [ ] Support post-deployment, manual, pull-request preview, and scheduled runs.
-- [ ] Allow secrets to be passed safely without exposing them in reports.
-- [ ] Publish a concise job summary and retain downloadable evidence artifacts.
-- [ ] Document setup for public and private repositories.
+## Current focus — product polish
 
-## Milestone 3 — First real application integration
-- [ ] Add GaugeIQ as the first real-world profile.
-- [ ] Verify the production dashboard, satellite map, rainfall radar, APIs, and critical interactions.
-- [ ] Inspect actual screenshots and browser diagnostics before marking a release verified.
-- [ ] Tune the profile based on real application behaviour without adding GaugeIQ-specific assumptions to the core engine.
+- [ ] Audit every check type for correct PASS / FAIL / INCONCLUSIVE behaviour.
+- [ ] Validate failure messages and evidence quality against controlled fixtures.
+- [ ] Test the deployed GaugeIQ profile and inspect the actual screenshots/reports.
+- [ ] Review timing, retries, visibility handling and motion false-positive risks.
+- [ ] Review MCP request/response behaviour, authentication and restart handling.
+- [ ] Make profile errors and first-run setup easier to understand.
+- [ ] Keep documentation short, accurate and tested against the actual commands.
 
-## Milestone 4 — Visual regression and history
-- [ ] Baseline screenshots by viewport and browser.
-- [ ] Pixel-difference reports with configurable thresholds and masking.
-- [ ] Compare runs over time and identify regressions.
-- [ ] Add mobile viewport coverage and additional browser engines.
+## Later
 
-## Milestone 5 — Public product experience
-- [ ] Create a guided setup experience and profile generator.
-- [ ] Add project/run history, notifications, team access, and retention controls as optional services.
-- [ ] Keep the core runner open source and independently usable.
-- [ ] Publish contribution, security, privacy, and self-hosting documentation.
+- [ ] Reusable workflow for other repositories.
+- [ ] Guided profile setup and profile validation.
+- [ ] More viewport/browser coverage and optional visual regression baselines.
+- [ ] Optional run history, notifications and team features.
 
-## Release discipline
+## Operating rules
 
-A run is only a verification result for the exact URL, commit/deployment, browser, profile, and time recorded in its evidence. A green result must never be presented as proof of checks that were not actually executed.
-
-
-## MCP tool delivery
-
-- [x] Add local stdio MCP server for compatible desktop/agent clients.
-- [x] Add authenticated remote Streamable HTTP MCP endpoint.
-- [x] Expose profile discovery, on-demand run start, status polling, and report retrieval.
-- [x] Restrict execution to named JSON profiles and exact configured check names.
-- [x] Add Docker packaging and deployment guidance.
-- [x] Remove the generic deployed-site scheduled trigger; verification is manual/on-demand.
-- [ ] Add and validate maintained application profiles for each IQ product.
-- [ ] Deploy the remote MCP service behind HTTPS with a strong secret and persistent evidence storage.
-- [ ] Connect the deployed endpoint to a compatible ChatGPT workspace/client and verify the full tool round trip.
+- Checks run only when explicitly requested; no continuous monitoring or recurring runs.
+- A run verifies only the checks listed in its evidence for the recorded target and time.
+- Motion is not proof of data freshness; verify source timestamps independently.
+- Do not call a production target verified until the run completes and its evidence is inspected.

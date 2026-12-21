@@ -39,5 +39,7 @@ jobs:
           path: spectraiq-test-evidence/
           if-no-files-found: warn
           retention-days: 14
+      - name: Check documentation links
+        run: npm run docs:check
       - name: Validate example profile JSON
         run: node -e "JSON.parse(require('node:fs').readFileSync('spectraiq.config.example.json', 'utf8')); JSON.parse(require('node:fs').readFileSync('schemas/config.schema.json', 'utf8')); console.log('Profile and schema JSON are valid.')"

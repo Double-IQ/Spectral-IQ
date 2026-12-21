@@ -2,61 +2,43 @@
 
 **See it. Test it. Trust it.**
 
-SpectraIQ is an evidence-first browser verification platform for websites and web applications. It opens the real deployed application in a real browser, exercises configured user journeys, inspects browser and network behaviour, and produces screenshots plus machine-readable reports.
+SpectraIQ is an evidence-first browser verification tool. It opens a real website in Chromium, runs configured checks, and saves reports and screenshots.
 
 > If it can't see it, it can't sign it off.
 
-## Why SpectraIQ exists
+## What it does
 
-A successful build or deployment does not prove that the application works for its users. SpectraIQ is designed to verify the running application itself—not merely source code, mocked pages, or server responses.
+- Checks live pages and configured HTTP/API responses.
+- Verifies visible elements, text, raster responses and selected behaviour.
+- Captures browser errors and evidence.
+- Tests motion inside a specific screen region, with **PASS**, **FAIL** or **INCONCLUSIVE** results.
+- Runs locally, in GitHub Actions, or through its authenticated MCP tools.
 
-The project is intended to be reusable by independent developers, teams, and organisations. GaugeIQ will be the first integration, not a hard-coded dependency.
+Motion is not freshness: a moving map does not prove that its source data is current. Check timestamps and APIs separately.
 
-## Product principles
+## Get started
 
-- **Evidence before status:** every important result should link to the screenshot, browser event, response, or assertion that supports it.
-- **Test the deployed experience:** run against the actual target URL in a real browser.
-- **Useful failures:** identify what failed, where it failed, and preserve enough evidence to diagnose it.
-- **Reusable by design:** support different applications through configuration rather than application-specific code.
-- **Safe by default:** secrets stay in the CI secret store; redact credentials and sensitive values from reports.
-- **Accessible and affordable:** prioritise open standards, open-source tooling, and GitHub Actions compatibility.
+See **[QUICKSTART.md](QUICKSTART.md)** for the short setup and test instructions.
 
-## Planned capabilities
+- [MCP tool setup and hosted endpoint](MCP-TOOL.md)
+- [Motion verification details](MOTION-VERIFICATION.md)
+- [Current roadmap](ROADMAP.md)
+- [Contribution guide](CONTRIBUTING.md)
 
-- Real Chromium browser sessions powered by Playwright.
-- Configurable application targets and smoke-test journeys.
-- Page-load, navigation, selector, interaction, and content assertions.
-- JavaScript console and uncaught page-error capture.
-- Same-origin request failures and selected API response checks.
-- Screenshots on success and failure, with optional traces and video.
-- JSON results and a readable HTML/Markdown report.
-- Reusable GitHub Actions workflow and command-line runner.
-- Scheduled checks and post-deployment verification.
-- Optional visual regression comparisons.
-- Target-scoped motion verification for animated maps, charts, dashboards, and other live interface regions, using two irregularly sampled observation rounds and compact screenshot evidence. Video diagnostics are reserved for ambiguous motion results or explicit requests; ordinary status, data, and interaction failures do not trigger video.
+## On-demand by design
 
-See [MOTION-VERIFICATION.md](MOTION-VERIFICATION.md) for the proposed motion-testing design.
+SpectraIQ does not continuously monitor websites. A local CLI run, manual GitHub workflow, or explicit MCP `start_verification` call starts a run. Listing profiles and reading reports do not start checks.
 
-## MCP tool interface
+The hosted MCP service is available at:
 
-SpectraIQ now includes an MCP server with both local stdio and authenticated remote Streamable HTTP transports. Compatible assistants can list registered application profiles, start a single on-demand run, poll its status, and retrieve its report. Callers can select exact checks by name; they cannot submit arbitrary URLs, paths, shell commands, or scripts.
+`https://spectraiq-mcp-production.up.railway.app/mcp`
 
-The MCP service is deliberately **on-demand only**. It has no schedule, timer, or recurring check loop. See [MCP-TOOL.md](MCP-TOOL.md) for local setup, Docker deployment, authentication, and client connection details. The remote endpoint still needs to be deployed and connected to a compatible assistant before it can be called from ChatGPT.
+It requires bearer-token authentication. Never publish or commit that token.
 
-## Initial architecture
+## Product rule
 
-1. **Runner:** a Node.js command-line application that launches Playwright and executes a test profile.
-2. **Profiles:** version-controlled configuration describing URLs, checks, journeys, and evidence settings.
-3. **Evidence:** timestamped screenshots, structured JSON, and a concise report.
-4. **GitHub integration:** a reusable workflow that runs the verifier and publishes evidence as workflow artifacts.
-5. **Future hosted layer:** an optional service for teams that want centralised projects, history, notifications, and collaboration. The core runner must remain useful without it.
-
-## Quick status
-
-This repository is being bootstrapped. The first milestone is a dependable local and GitHub Actions smoke-test runner. No production application should be described as verified until a real browser run has completed and its evidence has been inspected.
-
-See [ROADMAP.md](ROADMAP.md) for delivery milestones and [CONTRIBUTING.md](CONTRIBUTING.md) for development guidance.
+A result applies only to the target, configured checks, browser session and time recorded in its evidence. A green result must never imply that unexecuted checks passed.
 
 ## Licence
 
-The project is intended to be released under the MIT License. The licence file will be added with the initial implementation.
+MIT. See [LICENSE](LICENSE).
