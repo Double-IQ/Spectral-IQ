@@ -184,7 +184,7 @@
     {
       "name": "EOx basemap native raster dimensions match its 256px MapLibre source",
       "type": "raster",
-      "path": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/2/2/2.jpg",
+      "path": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/3/4/4.jpg",
       "expectedStatus": 200,
       "expectedContentType": "image/jpeg",
       "expectedWidth": 256,
