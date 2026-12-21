@@ -191,7 +191,7 @@
       "expectedHeight": 256
     },
     {
-      "name": "EUMETSAT cloud observation tile is a native 512px raster",
+      "name": "EUMETSAT cloud observation tile is a native 1024px raster",
       "type": "raster",
       "path": "/api/weather-map-observation-tile.php",
       "frameApiPath": "/api/weather-map-frames.php?location_id=1",
@@ -205,8 +205,8 @@
       },
       "expectedStatus": 200,
       "expectedContentType": "image/png",
-      "expectedWidth": 512,
-      "expectedHeight": 512
+      "expectedWidth": 1024,
+      "expectedHeight": 1024
     },
     {
       "name": "H60B precipitation observation tile is a native 512px raster",

@@ -29,14 +29,22 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
   pngFixture.writeUInt32BE(512, 16);
   pngFixture.writeUInt32BE(512, 20);
   const jpegFixture = Buffer.from([0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x01, 0x00, 0x01, 0x00, 0x03, 0x01, 0x11, 0x00, 0xFF, 0xD9]);
+  const png1024Fixture = Buffer.from(pngFixture);
+  png1024Fixture.writeUInt32BE(1024, 16);
+  png1024Fixture.writeUInt32BE(1024, 20);
   const server = createServer((request, response) => {
-    if (request.url === '/fixture.png' || request.url?.startsWith('/frame-tile.png?')) {
-      if (request.url.startsWith('/frame-tile.png?') && new URL(request.url, 'http://localhost').searchParams.get('time') !== '2026-12-20T23:30:00Z') {
+    if (request.url === '/fixture.png') {
+      response.writeHead(200, { 'content-type': 'image/png', 'content-length': String(pngFixture.length) });
+      response.end(pngFixture);
+      return;
+    }
+    if (request.url?.startsWith('/frame-tile.png?')) {
+      if (new URL(request.url, 'http://localhost').searchParams.get('time') !== '2026-12-20T23:30:00Z') {
         response.writeHead(400).end('Incorrect observation time');
         return;
       }
-      response.writeHead(200, { 'content-type': 'image/png', 'content-length': String(pngFixture.length) });
-      response.end(pngFixture);
+      response.writeHead(200, { 'content-type': 'image/png', 'content-length': String(png1024Fixture.length) });
+      response.end(png1024Fixture);
       return;
     }
     if (request.url === '/fixture.jpg') {
@@ -100,7 +108,7 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
         },
         { name: 'PNG raster dimensions are measured', type: 'raster', path: '/fixture.png', expectedContentType: 'image/png', expectedWidth: 512, expectedHeight: 512 },
         { name: 'JPEG raster dimensions are measured', type: 'raster', path: '/fixture.jpg', expectedContentType: 'image/jpeg', expectedWidth: 256, expectedHeight: 256 },
-        { name: 'Raster checks resolve the current frame timestamp', type: 'raster', path: '/frame-tile.png', frameApiPath: '/frame.json', params: { variable: 'cloud_cover' }, expectedWidth: 512, expectedHeight: 512 }
+        { name: 'Raster checks resolve the current frame timestamp', type: 'raster', path: '/frame-tile.png', frameApiPath: '/frame.json', params: { variable: 'cloud_cover' }, expectedWidth: 1024, expectedHeight: 1024 }
       ],
       capture: { fullPage: true, onFailure: true, onSuccess: true }
     };
