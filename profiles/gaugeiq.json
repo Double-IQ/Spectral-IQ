@@ -182,6 +182,51 @@
       "expectedStatus": 200
     },
     {
+      "name": "EOx basemap native raster dimensions match its 256px MapLibre source",
+      "type": "raster",
+      "path": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/3/4/4.jpg",
+      "expectedStatus": 200,
+      "expectedContentType": "image/jpeg",
+      "expectedWidth": 256,
+      "expectedHeight": 256
+    },
+    {
+      "name": "EUMETSAT cloud observation tile is a native 512px raster",
+      "type": "raster",
+      "path": "/api/weather-map-observation-tile.php",
+      "frameApiPath": "/api/weather-map-frames.php?location_id=1",
+      "frameTimePath": "frames.0.time",
+      "params": {
+        "location_id": 1,
+        "variable": "cloud_cover",
+        "z": 2,
+        "x": 2,
+        "y": 2
+      },
+      "expectedStatus": 200,
+      "expectedContentType": "image/png",
+      "expectedWidth": 512,
+      "expectedHeight": 512
+    },
+    {
+      "name": "H60B precipitation observation tile is a native 512px raster",
+      "type": "raster",
+      "path": "/api/weather-map-observation-tile.php",
+      "frameApiPath": "/api/weather-map-frames.php?location_id=1",
+      "frameTimePath": "frames.0.time",
+      "params": {
+        "location_id": 1,
+        "variable": "precipitation",
+        "z": 2,
+        "x": 2,
+        "y": 2
+      },
+      "expectedStatus": 200,
+      "expectedContentType": "image/png",
+      "expectedWidth": 512,
+      "expectedHeight": 512
+    },
+    {
       "name": "Allow map and observation layers to initialise",
       "type": "wait",
       "ms": 10000

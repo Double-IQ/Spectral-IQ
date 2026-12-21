@@ -23,7 +23,32 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
   </script>
 </body>
 </html>`;
+  const pngFixture = Buffer.alloc(24);
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(pngFixture, 0);
+  Buffer.from('IHDR').copy(pngFixture, 12);
+  pngFixture.writeUInt32BE(512, 16);
+  pngFixture.writeUInt32BE(512, 20);
+  const jpegFixture = Buffer.from([0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x01, 0x00, 0x01, 0x00, 0x03, 0x01, 0x11, 0x00, 0xFF, 0xD9]);
   const server = createServer((request, response) => {
+    if (request.url === '/fixture.png' || request.url?.startsWith('/frame-tile.png?')) {
+      if (request.url.startsWith('/frame-tile.png?') && new URL(request.url, 'http://localhost').searchParams.get('time') !== '2026-12-20T23:30:00Z') {
+        response.writeHead(400).end('Incorrect observation time');
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'image/png', 'content-length': String(pngFixture.length) });
+      response.end(pngFixture);
+      return;
+    }
+    if (request.url === '/fixture.jpg') {
+      response.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': String(jpegFixture.length) });
+      response.end(jpegFixture);
+      return;
+    }
+    if (request.url === '/frame.json') {
+      response.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+      response.end(JSON.stringify({ frames: [{ time: '2026-12-20T23:30:00Z' }] }));
+      return;
+    }
     if (request.url === '/') {
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       response.end(html);
@@ -72,7 +97,10 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
             { path: 'source_coverage_end', op: 'maxAgeSeconds', value: 1200 },
             { path: 'detections', op: 'exists' }
           ]
-        }
+        },
+        { name: 'PNG raster dimensions are measured', type: 'raster', path: '/fixture.png', expectedContentType: 'image/png', expectedWidth: 512, expectedHeight: 512 },
+        { name: 'JPEG raster dimensions are measured', type: 'raster', path: '/fixture.jpg', expectedContentType: 'image/jpeg', expectedWidth: 256, expectedHeight: 256 },
+        { name: 'Raster checks resolve the current frame timestamp', type: 'raster', path: '/frame-tile.png', frameApiPath: '/frame.json', params: { variable: 'cloud_cover' }, expectedWidth: 512, expectedHeight: 512 }
       ],
       capture: { fullPage: true, onFailure: true, onSuccess: true }
     };
@@ -81,7 +109,7 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
     const report = await runVerification({ configPath, outputDir, baseUrlOverride: null });
     assert.equal(report.result, 'passed');
     assert.equal(report.summary.failed, 0);
-    assert.equal(report.summary.passed, 4);
+    assert.equal(report.summary.passed, 7);
     assert.ok(report.finalScreenshot, 'final screenshot path should be recorded');
 
     const files = await readdir(outputDir);
