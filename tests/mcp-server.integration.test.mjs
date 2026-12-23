@@ -23,9 +23,9 @@ test('MCP server advertises on-demand tools and the GaugeIQ profile', async () =
       'get_run_report',
       'get_run_screenshot',
       'get_run_status',
+      'interact_with_intervention',
       'list_profiles',
       'list_run_evidence',
-      'interact_with_intervention',
       'resume_after_intervention',
       'start_verification'
     ]);
