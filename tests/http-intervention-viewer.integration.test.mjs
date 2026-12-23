@@ -134,7 +134,7 @@ test('HTTP intervention viewer lets the user operate and resume the paused brows
     assert.equal(unauthorized.status, 401, 'viewer screenshot must reject missing token');
     const screenshot = await fetch(screenshotUrl, { headers: { authorization: 'Bearer ' + viewerToken } });
     assert.equal(screenshot.status, 200);
-    assert.match(screenshot.headers.get('content-type'), /image\\/png/);
+    assert.match(screenshot.headers.get('content-type'), /image\/png/);
     assert.ok((await screenshot.arrayBuffer()).byteLength > 1000);
 
     const action = await fetch(viewerUrl.origin + viewerUrl.pathname + '/action', {
