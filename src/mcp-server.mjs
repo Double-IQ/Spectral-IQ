@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http';
-import { timingSafeEqual, randomUUID } from 'node:crypto';
+import { timingSafeEqual, randomUUID, randomBytes } from 'node:crypto';
 import { readFile, readdir, mkdir, writeFile, stat } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,7 +71,17 @@ function trimRun(run) {
     result: run.result || null,
     summary: run.summary || null,
     error: run.error || null,
-    intervention: run.intervention ? { provider: run.intervention.provider, reason: run.intervention.reason, url: run.intervention.url, detectedAt: run.intervention.detectedAt, requestedAt: run.intervention.requestedAt } : null
+    intervention: run.intervention ? {
+      provider: run.intervention.provider,
+      reason: run.intervention.reason,
+      url: run.intervention.url,
+      detectedAt: run.intervention.detectedAt,
+      requestedAt: run.intervention.requestedAt,
+      expiresAt: run.intervention.expiresAt,
+      viewerUrl: process.env.SPECTRAIQ_PUBLIC_URL && run.intervention.viewerToken
+        ? process.env.SPECTRAIQ_PUBLIC_URL.replace(/\\/+$/, '') + '/intervention/' + run.id + '#' + run.intervention.viewerToken
+        : null
+    } : null
   };
 }
 
@@ -111,14 +121,20 @@ async function startRun(profileId, checkNames) {
     configPath: runConfigPath, outputDir: evidenceDir, runId: id,
     onIntervention: async challenge => {
       record.status = 'intervention_required';
-      record.intervention = { ...challenge, page: challenge.page, requestedAt: new Date().toISOString() };
+      const timeoutMs = Number(config.interventionTimeoutMs) > 0 ? Number(config.interventionTimeoutMs) : 600000;
+      record.intervention = {
+        ...challenge,
+        page: challenge.page,
+        viewerToken: randomBytes(32).toString('base64url'),
+        requestedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + timeoutMs).toISOString()
+      };
       try {
         await writeFile(join(evidenceDir, 'human-intervention.png'), await challenge.page.screenshot({ fullPage: false }));
       } catch (error) {
         record.intervention.screenshotError = error.message;
       }
       await new Promise((resolve, reject) => {
-        const timeoutMs = Number(config.interventionTimeoutMs) > 0 ? Number(config.interventionTimeoutMs) : 600000;
         const timer = setTimeout(() => {
           record.intervention = null;
           record.status = 'running';
@@ -352,6 +368,102 @@ async function readBody(request) {
   return body;
 }
 
+function interventionTokenMatches(request, run) {
+  const expected = run.intervention?.viewerToken || '';
+  const authorization = request.headers.authorization || '';
+  const supplied = authorization.toLowerCase().startsWith('bearer ') ? authorization.slice(7).trim() : '';
+  if (!expected || !supplied) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(supplied);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function handleInterventionRequest(incoming, outgoing, url) {
+  const match = url.pathname.match(/^\\/intervention\\/([0-9a-f-]{36})(?:\\/(screenshot|action|resume))?$/i);
+  if (!match) return false;
+  const [, runId, action] = match;
+  let run;
+  try { run = getRun(runId); }
+  catch {
+    outgoing.writeHead(404, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    outgoing.end(JSON.stringify({ error: 'Intervention session not found.' }));
+    return true;
+  }
+
+  if (!action) {
+    if (incoming.method !== 'GET') {
+      outgoing.writeHead(405, { allow: 'GET' }).end();
+      return true;
+    }
+    if (run.status !== 'intervention_required') {
+      outgoing.writeHead(410, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+      outgoing.end('This browser intervention is no longer active.');
+      return true;
+    }
+    const html = await readFile(join(ROOT, 'public', 'intervention.html'));
+    outgoing.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    outgoing.end(html);
+    return true;
+  }
+
+  if (!interventionTokenMatches(incoming, run)) {
+    outgoing.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    outgoing.end(JSON.stringify({ error: 'Invalid or expired intervention link.' }));
+    return true;
+  }
+  if (run.status !== 'intervention_required' || !run.intervention?.page) {
+    outgoing.writeHead(410, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    outgoing.end(JSON.stringify({ error: 'This browser intervention is no longer active.' }));
+    return true;
+  }
+
+  const sendJson = (status, payload) => {
+    outgoing.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    outgoing.end(JSON.stringify(payload));
+  };
+
+  if (action === 'screenshot' && incoming.method === 'GET') {
+    const screenshot = await run.intervention.page.screenshot();
+    outgoing.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+    outgoing.end(screenshot);
+    return true;
+  }
+
+  if (action === 'action' && incoming.method === 'POST') {
+    const input = JSON.parse(await readBody(incoming));
+    const page = run.intervention.page;
+    const viewport = page.viewportSize();
+    if (!viewport) return sendJson(409, { error: 'The browser viewport is unavailable.' }), true;
+    const point = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < viewport.width && y < viewport.height;
+    if (input.action === 'click' && point(input.x, input.y)) {
+      await page.mouse.click(input.x, input.y);
+    } else if (input.action === 'drag' && point(input.x, input.y) && point(input.x2, input.y2)) {
+      await page.mouse.move(input.x, input.y);
+      await page.mouse.down();
+      try {
+        for (let step = 1; step <= 12; step++) {
+          await page.mouse.move(input.x + (input.x2 - input.x) * step / 12, input.y + (input.y2 - input.y) * step / 12);
+        }
+      } finally { await page.mouse.up(); }
+    } else if (input.action === 'type' && typeof input.text === 'string' && input.text.length <= 2000) {
+      await page.keyboard.type(input.text);
+    } else if (input.action === 'press' && ['Enter','Tab','Escape','Backspace','Delete','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(input.key)) {
+      await page.keyboard.press(input.key);
+    } else {
+      return sendJson(400, { error: 'Unsupported action or invalid coordinates.' }), true;
+    }
+    return sendJson(200, { status: 'ok' }), true;
+  }
+
+  if (action === 'resume' && incoming.method === 'POST') {
+    run.intervention.resolve();
+    return sendJson(200, { status: 'resuming', runId }), true;
+  }
+
+  outgoing.writeHead(405, { allow: action === 'screenshot' ? 'GET' : 'POST' }).end();
+  return true;
+}
+
 async function startHttp() {
   if (!process.env.SPECTRAIQ_MCP_TOKEN || process.env.SPECTRAIQ_MCP_TOKEN.length < 32) {
     throw new Error('Set SPECTRAIQ_MCP_TOKEN to a random secret of at least 32 characters before starting HTTP mode.');
@@ -359,6 +471,16 @@ async function startHttp() {
   const host = process.env.SPECTRAIQ_MCP_HOST || '127.0.0.1';
   const port = Number(process.env.PORT || process.env.SPECTRAIQ_MCP_PORT || 3333);
   const httpServer = createServer(async (incoming, outgoing) => {
+    const requestUrl = new URL(incoming.url, 'http://' + (incoming.headers.host || 'localhost'));
+    if (requestUrl.pathname.startsWith('/intervention/')) {
+      try {
+        if (await handleInterventionRequest(incoming, outgoing, requestUrl)) return;
+      } catch (error) {
+        if (!outgoing.headersSent) outgoing.writeHead(400, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        outgoing.end(JSON.stringify({ error: error.message }));
+        return;
+      }
+    }
     if (incoming.method === 'GET' && incoming.url === '/health') {
       outgoing.writeHead(200, { 'content-type': 'application/json' });
       outgoing.end(JSON.stringify({ status: 'ok', service: 'spectraiq-mcp' }));
