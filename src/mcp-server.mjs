@@ -86,13 +86,13 @@ function trimRun(run) {
 }
 
 function pruneRuns() {
-  const completed = [...runs.values()].filter(run => !['running', 'intervention_required'].includes(run.status))
+  const completed = [...runs.values()].filter(run => !['running', 'intervention_preparing', 'intervention_required'].includes(run.status))
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   for (const run of completed.slice(MAX_RUNS)) runs.delete(run.id);
 }
 
 async function startRun(profileId, checkNames) {
-  if ([...runs.values()].some(run => ['running', 'intervention_required'].includes(run.status))) {
+  if ([...runs.values()].some(run => ['running', 'intervention_preparing', 'intervention_required'].includes(run.status))) {
     throw new Error('A SpectraIQ verification is already running. Wait for it to finish before starting another.');
   }
   const { config } = await loadProfile(profileId);
@@ -120,7 +120,7 @@ async function startRun(profileId, checkNames) {
   record.promise = runVerification({
     configPath: runConfigPath, outputDir: evidenceDir, runId: id,
     onIntervention: async challenge => {
-      record.status = 'intervention_required';
+      record.status = 'intervention_preparing';
       const timeoutMs = Number(config.interventionTimeoutMs) > 0 ? Number(config.interventionTimeoutMs) : 600000;
       record.intervention = {
         ...challenge,
@@ -142,6 +142,7 @@ async function startRun(profileId, checkNames) {
         }, timeoutMs);
         timer.unref?.();
         record.intervention.resolve = () => { clearTimeout(timer); resolve(); };
+        record.status = 'intervention_required';
       });
       record.intervention = null;
       record.status = 'running';
@@ -171,7 +172,7 @@ function getRun(id) {
 
 async function getReport(id) {
   const run = getRun(id);
-  if (['running', 'intervention_required'].includes(run.status)) throw new Error(run.status === 'intervention_required' ? 'Verification is paused for human intervention. Complete the challenge and call resume_after_intervention first.' : 'Verification is still running. Call get_run_status again shortly.');
+  if (['running', 'intervention_preparing', 'intervention_required'].includes(run.status)) throw new Error(run.status === 'intervention_required' ? 'Verification is paused for human intervention. Complete the challenge and call resume_after_intervention first.' : 'Verification is still running. Call get_run_status again shortly.');
   if (run.status === 'error') return { run: trimRun(run), error: run.error };
   const report = JSON.parse(await readFile(join(run.evidenceDir, 'report.json'), 'utf8'));
   return {
