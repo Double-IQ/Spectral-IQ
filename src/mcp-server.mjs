@@ -8,6 +8,7 @@ import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
 import { runVerification } from './runner.mjs';
+import { createInterventionViewerHandler } from './intervention-viewer.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PROFILE_DIR = resolve(process.env.SPECTRAIQ_PROFILES_DIR || join(ROOT, 'profiles'));
@@ -169,6 +170,8 @@ function getRun(id) {
   if (!run) throw new Error('Run not found in this server session. Start a new run or inspect persisted evidence on the host.');
   return run;
 }
+
+const handleInterventionRequest = createInterventionViewerHandler({ getRun, rootDir: ROOT });
 
 async function getReport(id) {
   const run = getRun(id);
@@ -367,102 +370,6 @@ async function readBody(request) {
     if (body.length > 1024 * 1024) throw new Error('Request body exceeds 1 MB.');
   }
   return body;
-}
-
-function interventionTokenMatches(request, run) {
-  const expected = run.intervention?.viewerToken || '';
-  const authorization = request.headers.authorization || '';
-  const supplied = authorization.toLowerCase().startsWith('bearer ') ? authorization.slice(7).trim() : '';
-  if (!expected || !supplied) return false;
-  const a = Buffer.from(expected);
-  const b = Buffer.from(supplied);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-async function handleInterventionRequest(incoming, outgoing, url) {
-  const match = url.pathname.match(/^\/intervention\/([0-9a-f-]{36})(?:\/(screenshot|action|resume))?$/i);
-  if (!match) return false;
-  const [, runId, action] = match;
-  let run;
-  try { run = getRun(runId); }
-  catch {
-    outgoing.writeHead(404, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    outgoing.end(JSON.stringify({ error: 'Intervention session not found.' }));
-    return true;
-  }
-
-  if (!action) {
-    if (incoming.method !== 'GET') {
-      outgoing.writeHead(405, { allow: 'GET' }).end();
-      return true;
-    }
-    if (run.status !== 'intervention_required') {
-      outgoing.writeHead(410, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
-      outgoing.end('This browser intervention is no longer active.');
-      return true;
-    }
-    const html = await readFile(join(ROOT, 'public', 'intervention.html'));
-    outgoing.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-    outgoing.end(html);
-    return true;
-  }
-
-  if (!interventionTokenMatches(incoming, run)) {
-    outgoing.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    outgoing.end(JSON.stringify({ error: 'Invalid or expired intervention link.' }));
-    return true;
-  }
-  if (run.status !== 'intervention_required' || !run.intervention?.page) {
-    outgoing.writeHead(410, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    outgoing.end(JSON.stringify({ error: 'This browser intervention is no longer active.' }));
-    return true;
-  }
-
-  const sendJson = (status, payload) => {
-    outgoing.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    outgoing.end(JSON.stringify(payload));
-  };
-
-  if (action === 'screenshot' && incoming.method === 'GET') {
-    const screenshot = await run.intervention.page.screenshot();
-    outgoing.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
-    outgoing.end(screenshot);
-    return true;
-  }
-
-  if (action === 'action' && incoming.method === 'POST') {
-    const input = JSON.parse(await readBody(incoming));
-    const page = run.intervention.page;
-    const viewport = page.viewportSize();
-    if (!viewport) return sendJson(409, { error: 'The browser viewport is unavailable.' }), true;
-    const point = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < viewport.width && y < viewport.height;
-    if (input.action === 'click' && point(input.x, input.y)) {
-      await page.mouse.click(input.x, input.y);
-    } else if (input.action === 'drag' && point(input.x, input.y) && point(input.x2, input.y2)) {
-      await page.mouse.move(input.x, input.y);
-      await page.mouse.down();
-      try {
-        for (let step = 1; step <= 12; step++) {
-          await page.mouse.move(input.x + (input.x2 - input.x) * step / 12, input.y + (input.y2 - input.y) * step / 12);
-        }
-      } finally { await page.mouse.up(); }
-    } else if (input.action === 'type' && typeof input.text === 'string' && input.text.length <= 2000) {
-      await page.keyboard.type(input.text);
-    } else if (input.action === 'press' && ['Enter','Tab','Escape','Backspace','Delete','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(input.key)) {
-      await page.keyboard.press(input.key);
-    } else {
-      return sendJson(400, { error: 'Unsupported action or invalid coordinates.' }), true;
-    }
-    return sendJson(200, { status: 'ok' }), true;
-  }
-
-  if (action === 'resume' && incoming.method === 'POST') {
-    run.intervention.resolve();
-    return sendJson(200, { status: 'resuming', runId }), true;
-  }
-
-  outgoing.writeHead(405, { allow: action === 'screenshot' ? 'GET' : 'POST' }).end();
-  return true;
 }
 
 async function startHttp() {
