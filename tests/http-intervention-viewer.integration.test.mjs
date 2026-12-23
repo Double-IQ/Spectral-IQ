@@ -7,6 +7,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 const serverPath = fileURLToPath(new URL('../src/mcp-server.mjs', import.meta.url));
 
@@ -78,38 +79,20 @@ test('HTTP intervention viewer lets the user operate and resume the paused brows
   let stderr = '';
   child.stderr.on('data', chunk => { stderr += chunk.toString(); });
 
-  let requestId = 0;
-  async function rpc(method, params = {}) {
-    const response = await fetch(mcpUrl, {
-      method: 'POST',
-      headers: {
-        authorization: 'Bearer ' + token,
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream'
-      },
-      body: JSON.stringify({ jsonrpc: '2.0', id: ++requestId, method, params })
-    });
-    const raw = await response.text();
-    const dataLine = raw.split('\n').find(line => line.startsWith('data:'));
-    const payload = dataLine ? JSON.parse(dataLine.slice(5).trim()) : JSON.parse(raw);
-    assert.ok(response.ok, JSON.stringify(payload));
-    return payload.result;
-  }
+  const client = new Client({ name: 'spectraiq-http-viewer-test', version: '1.0.0' });
+  const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
+    requestInit: { headers: { authorization: 'Bearer ' + token } }
+  });
   async function callTool(name, args = {}) {
-    const result = await rpc('tools/call', { name, arguments: args });
+    const result = await client.callTool({ name, arguments: args });
     assert.notEqual(result.isError, true, result.content?.[0]?.text);
-    return result.content?.find(item => item.type === 'text')?.text
-      ? JSON.parse(result.content.find(item => item.type === 'text').text)
-      : result;
+    const textContent = result.content?.find(item => item.type === 'text')?.text;
+    return textContent ? JSON.parse(textContent) : result;
   }
 
   try {
     await waitForHealth(baseUrl, child);
-    await rpc('initialize', {
-      protocolVersion: '2025-03-26',
-      capabilities: {},
-      clientInfo: { name: 'spectraiq-http-test', version: '1.0.0' }
-    });
+    await client.connect(transport);
     const started = await callTool('start_verification', { profile: 'fixture' });
     assert.equal(started.status, 'running');
 
@@ -161,6 +144,7 @@ test('HTTP intervention viewer lets the user operate and resume the paused brows
     assert.equal(finished.status, 'completed', JSON.stringify(finished));
     assert.equal(finished.result, 'passed');
   } finally {
+    await client.close().catch(() => {});
     child.kill('SIGTERM');
     await new Promise(resolve => {
       if (child.exitCode !== null) return resolve();
