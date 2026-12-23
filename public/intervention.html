@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101827">
+<title>SpectraIQ — Browser verification</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101827;color:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+header{padding:12px 16px;background:#172235;border-bottom:1px solid #30415b;display:flex;align-items:center;gap:12px;justify-content:space-between}
+h1{font-size:16px;margin:0;font-weight:650}.status{font-size:13px;color:#b8c6d9}
+main{padding:12px;display:flex;flex-direction:column;gap:12px;flex:1}
+#screenWrap{display:flex;align-items:center;justify-content:center;min-height:180px;flex:1;background:#080d16;border:1px solid #30415b;border-radius:10px;overflow:hidden;touch-action:none}
+#screen{display:block;max-width:100%;max-height:calc(100vh - 230px);object-fit:contain;touch-action:none;user-select:none;-webkit-user-drag:none}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input{flex:1;min-width:120px;padding:11px 12px;border:1px solid #50627d;border-radius:8px;background:#172235;color:#fff;font-size:16px}
+button{border:0;border-radius:8px;padding:11px 14px;background:#315b91;color:#fff;font-weight:600;font-size:14px}
+button:disabled{opacity:.5}#resume{background:#19734b}
+.help{font-size:12px;line-height:1.45;color:#aebbd0;margin:0}
+#error{color:#ffaaa7;font-size:13px;white-space:pre-wrap}
+@media(min-width:900px){main{max-width:1200px;width:100%;margin:auto}#screen{max-height:calc(100vh - 220px)}}
+</style>
+</head>
+<body>
+<header><h1>SpectraIQ · Browser verification</h1><div class="status" id="status">Connecting to paused browser…</div></header>
+<main>
+<div id="screenWrap"><img id="screen" alt="Live browser page. Tap or click the challenge to interact with it." draggable="false"></div>
+<div class="controls"><input id="text" type="text" autocomplete="off" autocapitalize="off" placeholder="Type into the browser after selecting a field"><button id="send">Send text</button><button id="resume" disabled>I'm done — resume check</button></div>
+<p class="help">This is the live browser session paused by a website security check. Tap/click the page to interact. Drag where needed. Select a field in the page, type above, then choose Send text. When the website has cleared its check, choose Resume. This does not bypass the challenge; you complete it here.</p>
+<div id="error" role="status"></div>
+</main>
+<script>
+(() => {
+  const runId = location.pathname.split('/').filter(Boolean).pop();
+  const token = location.hash.slice(1);
+  const screen = document.getElementById('screen');
+  const status = document.getElementById('status');
+  const error = document.getElementById('error');
+  const text = document.getElementById('text');
+  const resume = document.getElementById('resume');
+  let pointerStart = null;
+  let refreshing = false;
+  let stopped = false;
+  const endpoint = (suffix) => '/intervention/' + encodeURIComponent(runId) + '/' + suffix;
+  async function request(suffix, body) {
+    const response = await fetch(endpoint(suffix), {
+      method: body ? 'POST' : 'GET',
+      headers: {'Authorization':'Bearer ' + token, ...(body ? {'Content-Type':'application/json'} : {})},
+      body: body ? JSON.stringify(body) : undefined,
+      cache:'no-store'
+    });
+    if (!response.ok) throw new Error((await response.text()) || ('Request failed: ' + response.status));
+    return response;
+  }
+  async function refresh() {
+    if (refreshing || stopped) return;
+    refreshing = true;
+    try {
+      const response = await request('screenshot');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const previous = screen.dataset.url;
+      screen.src = url;
+      screen.dataset.url = url;
+      if (previous) URL.revokeObjectURL(previous);
+      status.textContent = 'Connected · live browser session';
+      resume.disabled = false;
+      error.textContent = '';
+    } catch (e) {
+      error.textContent = e.message;
+      status.textContent = 'Connection needs attention';
+      if (/expired|not waiting|not found/i.test(e.message)) stopped = true;
+    } finally { refreshing = false; }
+  }
+  function coordinates(event) {
+    const rect = screen.getBoundingClientRect();
+    if (!screen.naturalWidth || !screen.naturalHeight || !rect.width || !rect.height) return null;
+    return {
+      x: Math.max(0, Math.min(screen.naturalWidth - 1, Math.round((event.clientX - rect.left) * screen.naturalWidth / rect.width))),
+      y: Math.max(0, Math.min(screen.naturalHeight - 1, Math.round((event.clientY - rect.top) * screen.naturalHeight / rect.height)))
+    };
+  }
+  screen.addEventListener('pointerdown', event => {
+    const point = coordinates(event);
+    if (!point) return;
+    pointerStart = point;
+    screen.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  });
+  screen.addEventListener('pointerup', async event => {
+    const end = coordinates(event);
+    const start = pointerStart;
+    pointerStart = null;
+    if (!start || !end) return;
+    try {
+      const distance = Math.hypot(end.x - start.x, end.y - start.y);
+      await request('action', distance > 8 ? {action:'drag', ...start, x2:end.x, y2:end.y} : {action:'click', ...start});
+      await refresh();
+    } catch (e) { error.textContent = e.message; }
+    event.preventDefault();
+  });
+  document.getElementById('send').addEventListener('click', async () => {
+    if (!text.value) return;
+    try {
+      await request('action', {action:'type', text:text.value});
+      text.value = '';
+      text.blur();
+      await refresh();
+    } catch (e) { error.textContent = e.message; }
+  });
+  text.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); document.getElementById('send').click(); }
+  });
+  document.addEventListener('keydown', async event => {
+    if (event.target === text || ['INPUT','TEXTAREA'].includes(event.target?.tagName)) return;
+    if (event.key.length === 1) {
+      try { await request('action', {action:'type', text:event.key}); } catch (e) { error.textContent = e.message; }
+    } else if (['Enter','Tab','Escape','Backspace','Delete','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.key)) {
+      event.preventDefault();
+      try { await request('action', {action:'press', key:event.key}); } catch (e) { error.textContent = e.message; }
+    }
+  });
+  resume.addEventListener('click', async () => {
+    resume.disabled = true;
+    try {
+      await request('resume');
+      stopped = true;
+      status.textContent = 'Verification resumed · you can return to ChatGPT';
+      error.textContent = '';
+    } catch (e) {
+      error.textContent = e.message;
+      resume.disabled = false;
+    }
+  });
+  if (!token) {
+    error.textContent = 'This link is missing its access token. Return to ChatGPT and request a fresh intervention link.';
+    stopped = true;
+  } else {
+    refresh();
+    setInterval(refresh, 900);
+  }
+})();
+</script>
+</body>
+</html>
