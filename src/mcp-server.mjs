@@ -112,8 +112,21 @@ async function startRun(profileId, checkNames) {
     onIntervention: async challenge => {
       record.status = 'intervention_required';
       record.intervention = { ...challenge, page: challenge.page, requestedAt: new Date().toISOString() };
-      await writeFile(join(evidenceDir, 'human-intervention.png'), await challenge.page.screenshot({ fullPage: false }));
-      await new Promise(resolve => { record.intervention.resolve = resolve; });
+      try {
+        await writeFile(join(evidenceDir, 'human-intervention.png'), await challenge.page.screenshot({ fullPage: false }));
+      } catch (error) {
+        record.intervention.screenshotError = error.message;
+      }
+      await new Promise((resolve, reject) => {
+        const timeoutMs = Number(config.interventionTimeoutMs) > 0 ? Number(config.interventionTimeoutMs) : 600000;
+        const timer = setTimeout(() => {
+          record.intervention = null;
+          record.status = 'running';
+          reject(new Error('Human intervention timed out after ' + timeoutMs + 'ms.'));
+        }, timeoutMs);
+        timer.unref?.();
+        record.intervention.resolve = () => { clearTimeout(timer); resolve(); };
+      });
       record.intervention = null;
       record.status = 'running';
     }
@@ -142,7 +155,7 @@ function getRun(id) {
 
 async function getReport(id) {
   const run = getRun(id);
-  if (run.status === 'running') throw new Error('Verification is still running. Call get_run_status again shortly.');
+  if (['running', 'intervention_required'].includes(run.status)) throw new Error(run.status === 'intervention_required' ? 'Verification is paused for human intervention. Complete the challenge and call resume_after_intervention first.' : 'Verification is still running. Call get_run_status again shortly.');
   if (run.status === 'error') return { run: trimRun(run), error: run.error };
   const report = JSON.parse(await readFile(join(run.evidenceDir, 'report.json'), 'utf8'));
   return {
