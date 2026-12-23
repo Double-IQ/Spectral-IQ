@@ -4,6 +4,40 @@ import { readFile, mkdir, writeFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 const now = () => new Date().toISOString();
+
+const challengePatterns = [
+  /checking your browser/i, /verify you are human/i, /security verification/i,
+  /complete the captcha/i, /unusual traffic/i, /attention required/i,
+  /cf-chl-/i, /challenge-platform/i, /are you a robot/i
+];
+
+async function detectSecurityChallenge(page) {
+  const url = page.url();
+  if (/\/cdn-cgi\/challenge-platform|__cf_chl_|challenge-platform/i.test(url)) {
+    return { provider: 'Cloudflare', reason: 'A Cloudflare browser security challenge is active.' };
+  }
+  const details = await page.evaluate(() => ({
+    title: document.title || '',
+    text: (document.body?.innerText || '').slice(0, 12000)
+  })).catch(() => ({ title: '', text: '' }));
+  const sample = `${details.title}\n${details.text}`;
+  const match = challengePatterns.find(pattern => pattern.test(sample));
+  if (!match) return null;
+  const provider = /cloudflare|cf-chl-/i.test(sample) ? 'Cloudflare' : 'Website security verification';
+  return { provider, reason: `Detected a likely human verification challenge (${match}).` };
+}
+
+async function pauseForHumanIfNeeded(page, onIntervention, runId) {
+  if (!onIntervention) return;
+  const challenge = await detectSecurityChallenge(page);
+  if (!challenge) return;
+  await onIntervention({
+    runId, page, ...challenge,
+    url: redactUrl(page.url()),
+    detectedAt: now()
+  });
+}
+
 const safeName = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'check';
 const redactUrl = value => {
   try {
@@ -368,7 +402,7 @@ async function executeCheck(page, check, config, outputDir, index) {
   }
 }
 
-export async function runVerification({ configPath, outputDir, baseUrlOverride }) {
+export async function runVerification({ configPath, outputDir, baseUrlOverride, onIntervention, runId }) {
   const config = await loadConfig(configPath, baseUrlOverride);
   await mkdir(outputDir, { recursive: true });
   const browser = await chromium.launch({ headless: true });
@@ -413,13 +447,17 @@ export async function runVerification({ configPath, outputDir, baseUrlOverride }
       });
     }
 
+    await pauseForHumanIfNeeded(page, onIntervention, runId);
+
     // A failed page navigation must not suppress API checks or the remaining
     // browser assertions. page.request remains usable even when goto fails.
     for (let index = 0; index < config.checks.length; index += 1) {
       const check = config.checks[index];
       const item = { name: check.name ?? `${check.type} check ${index + 1}`, type: check.type, status: 'passed', startedAt: now() };
       try {
+        await pauseForHumanIfNeeded(page, onIntervention, runId);
         const result = await executeCheck(page, check, config, outputDir, index);
+        await pauseForHumanIfNeeded(page, onIntervention, runId);
         if (check.type === 'motion') {
           item.status = result.status;
           item.details = result.details;
