@@ -512,7 +512,25 @@ async function startHttp() {
       });
       const response = await mcpHandler.fetch(request);
       outgoing.writeHead(response.status, Object.fromEntries(response.headers.entries()));
-      outgoing.end(Buffer.from(await response.arrayBuffer()));
+      if (!response.body) {
+        outgoing.end();
+        return;
+      }
+      const reader = response.body.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!outgoing.write(Buffer.from(value))) {
+            await new Promise(resolve => outgoing.once('drain', resolve));
+          }
+        }
+        outgoing.end();
+      } catch (error) {
+        outgoing.destroy(error);
+      } finally {
+        reader.releaseLock();
+      }
     } catch (error) {
       if (!outgoing.headersSent) outgoing.writeHead(400, { 'content-type': 'application/json' });
       outgoing.end(JSON.stringify({ error: error.message }));
