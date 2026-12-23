@@ -76,13 +76,13 @@ function trimRun(run) {
 }
 
 function pruneRuns() {
-  const completed = [...runs.values()].filter(run => run.status !== 'running')
+  const completed = [...runs.values()].filter(run => !['running', 'intervention_required'].includes(run.status))
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   for (const run of completed.slice(MAX_RUNS)) runs.delete(run.id);
 }
 
 async function startRun(profileId, checkNames) {
-  if ([...runs.values()].some(run => run.status === 'running')) {
+  if ([...runs.values()].some(run => ['running', 'intervention_required'].includes(run.status))) {
     throw new Error('A SpectraIQ verification is already running. Wait for it to finish before starting another.');
   }
   const { config } = await loadProfile(profileId);
