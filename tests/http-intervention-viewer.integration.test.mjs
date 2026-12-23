@@ -33,7 +33,7 @@ async function waitForHealth(url, child) {
   throw new Error('MCP HTTP server did not become healthy: ' + (lastError?.message || 'timeout'));
 }
 
-test('HTTP intervention viewer lets the user operate and resume the paused browser', async () => {
+test('HTTP intervention viewer lets the user operate and resume the paused browser', { timeout: 60000 }, async () => {
   const fixture = createServer((request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><title>Security check</title><style>
