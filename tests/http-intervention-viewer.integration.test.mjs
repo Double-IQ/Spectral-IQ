@@ -56,7 +56,7 @@ test('direct intervention viewer authenticates the user, forwards browser action
   try {
     const viewer = await fetch(baseUrl + viewerPath);
     assert.equal(viewer.status, 200);
-    assert.match(await viewer.text(), /Live browser session/);
+    assert.match(await viewer.text(), /Browser verification/);
 
     const screenshotUrl = baseUrl + viewerPath + '/screenshot';
     assert.equal((await fetch(screenshotUrl)).status, 401);
