@@ -79,7 +79,7 @@ function trimRun(run) {
       requestedAt: run.intervention.requestedAt,
       expiresAt: run.intervention.expiresAt,
       viewerUrl: process.env.SPECTRAIQ_PUBLIC_URL && run.intervention.viewerToken
-        ? process.env.SPECTRAIQ_PUBLIC_URL.replace(/\\/+$/, '') + '/intervention/' + run.id + '#' + run.intervention.viewerToken
+        ? process.env.SPECTRAIQ_PUBLIC_URL.replace(/\/+$/, '') + '/intervention/' + run.id + '#' + run.intervention.viewerToken
         : null
     } : null
   };
