@@ -27,15 +27,22 @@ async function detectSecurityChallenge(page) {
   return { provider, reason: `Detected a likely human verification challenge (${match}).` };
 }
 
-async function pauseForHumanIfNeeded(page, onIntervention, runId) {
-  if (!onIntervention) return;
-  const challenge = await detectSecurityChallenge(page);
-  if (!challenge) return;
-  await onIntervention({
-    runId, page, ...challenge,
-    url: redactUrl(page.url()),
-    detectedAt: now()
-  });
+async function pauseForHumanIfNeeded(page, onIntervention, runId, timeoutMs = 600000) {
+  if (!onIntervention) return false;
+  const started = Date.now();
+  let intervened = false;
+  while (true) {
+    const challenge = await detectSecurityChallenge(page);
+    if (!challenge) return intervened;
+    intervened = true;
+    if (Date.now() - started >= timeoutMs) throw new Error('Human intervention timed out while the security challenge remained active.');
+    await onIntervention({
+      runId, page, ...challenge,
+      url: redactUrl(page.url()),
+      detectedAt: now()
+    });
+    await page.waitForTimeout(1000);
+  }
 }
 
 const safeName = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'check';
