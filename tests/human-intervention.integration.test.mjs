@@ -26,6 +26,7 @@ test('pauses for a human verification page and resumes the same browser session'
   const outputDir = await mkdtemp(join(tmpdir(), 'spectraiq-human-intervention-'));
   const configPath = join(outputDir, 'profile.json');
   let interventionCount = 0;
+  let diagnostic = { interventionCount: 0, provider: null, url: null, report: null };
 
   try {
     await mkdir(outputDir, { recursive: true });
@@ -41,15 +42,26 @@ test('pauses for a human verification page and resumes the same browser session'
       runId: 'human-intervention-test',
       onIntervention: async ({ page, provider }) => {
         interventionCount += 1;
+        diagnostic.interventionCount = interventionCount;
+        diagnostic.provider = provider;
+        diagnostic.url = page.url();
         assert.equal(provider, 'Website security verification');
         await page.locator('#verify').click();
       }
     });
+    diagnostic.report = report;
     assert.equal(interventionCount, 1);
     assert.equal(report.result, 'passed');
     assert.equal(report.summary.failed, 0);
     assert.equal(report.checks[0].status, 'passed');
     assert.equal(report.checks[1].status, 'passed');
+  } catch (error) {
+    const evidenceDirectory = process.env.SPECTRAIQ_TEST_EVIDENCE_DIR;
+    if (evidenceDirectory) {
+      await mkdir(evidenceDirectory, { recursive: true });
+      await writeFile(join(evidenceDirectory, 'human-intervention-test-failure.json'), JSON.stringify({ error: error.stack || error.message, diagnostic }, null, 2));
+    }
+    throw error;
   } finally {
     await new Promise(resolve => server.close(resolve));
     await rm(outputDir, { recursive: true, force: true });
