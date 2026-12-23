@@ -100,24 +100,26 @@ test('HTTP intervention viewer lets the user operate and resume the paused brows
       assert.ok(response.status === 202 || response.ok, 'MCP notification should be accepted');
       return null;
     }
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
     let payload;
-    try {
-      while (!payload) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const dataLine = buffer.split('\n').find(line => line.startsWith('data:'));
-        if (dataLine) payload = JSON.parse(dataLine.slice(5).trim());
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      payload = await response.json();
+    } else {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      try {
+        while (!payload) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const dataLine = buffer.split('\\n').find(line => line.startsWith('data:'));
+          if (dataLine) payload = JSON.parse(dataLine.slice(5).trim());
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
       }
-    } finally {
-      await reader.cancel().catch(() => {});
-    }
-    if (!payload) {
-      const body = buffer || 'MCP server returned no response.';
-      throw new Error(body);
+      if (!payload) throw new Error(buffer || 'MCP server returned no response.');
     }
     assert.ok(response.ok, JSON.stringify(payload));
     if (payload.error) throw new Error(payload.error.message || JSON.stringify(payload.error));
