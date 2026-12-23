@@ -25,7 +25,7 @@ async function readRequestBody(request) {
 
 export function createInterventionViewerHandler({ getRun, rootDir }) {
   return async function handleInterventionRequest(incoming, outgoing, url) {
-    const match = url.pathname.match(/^\\/intervention\\/([0-9a-f-]{36})(?:\\/(screenshot|action|resume))?$/i);
+    const match = url.pathname.match(/^\/intervention\/([0-9a-f-]{36})(?:\/(screenshot|action|resume))?$/i);
     if (!match) return false;
     const [, runId, action] = match;
     let run;
