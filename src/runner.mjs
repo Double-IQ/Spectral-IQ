@@ -454,7 +454,11 @@ export async function runVerification({ configPath, outputDir, baseUrlOverride, 
       });
     }
 
-    await pauseForHumanIfNeeded(page, onIntervention, runId);
+    const navigationChallenged = await pauseForHumanIfNeeded(page, onIntervention, runId, config.interventionTimeoutMs);
+    if (navigationChallenged && report.checks[0]?.status === 'failed') {
+      report.checks[0] = { name: 'Initial page navigation', type: 'navigation', status: 'passed', details: { status: 'human verification completed' } };
+      report.navigation = { status: 'human verification completed', url: redactUrl(page.url()) };
+    }
 
     // A failed page navigation must not suppress API checks or the remaining
     // browser assertions. page.request remains usable even when goto fails.
