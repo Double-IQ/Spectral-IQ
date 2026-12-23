@@ -54,11 +54,14 @@ A run is only a verification result for the exact URL, commit/deployment, browse
 - [x] Add challenge detection for common Cloudflare and generic human-verification interstitials.
 - [x] Preserve the active Playwright page/context while a run is paused.
 - [x] Expose challenge screenshots and constrained user-directed browser actions over MCP.
+- [x] Add a direct, short-lived interactive browser viewer for users to click, drag, type, and complete the challenge themselves.
 - [x] Expose an explicit resume operation so the original run continues.
 - [x] Add automatic intervention expiry and automated challenge-detection coverage.
 - [ ] Add explicit user cancellation for a paused run.
+- [x] Deploy the hosted MCP service and direct intervention viewer to Railway production.
 - [ ] Validate the full ChatGPT connector round trip against a controlled challenge fixture.
-- [ ] Confirm hosted deployment and ChatGPT connector support before describing the feature as available to end users.
+- [ ] Add OAuth 2.1 authorization for ChatGPT custom MCP connectors; the current endpoint uses a fixed bearer token.
+- [ ] Confirm an eligible ChatGPT workspace is available for custom MCP connectors.
 
 ## MCP tool delivery
 
@@ -69,5 +72,5 @@ A run is only a verification result for the exact URL, commit/deployment, browse
 - [x] Add Docker packaging and deployment guidance.
 - [x] Remove the generic deployed-site scheduled trigger; verification is manual/on-demand.
 - [ ] Add and validate maintained application profiles for each IQ product.
-- [ ] Deploy the remote MCP service behind HTTPS with a strong secret and persistent evidence storage.
+- [x] Deploy the remote MCP service behind HTTPS with a strong secret and persistent evidence storage.
 - [ ] Connect the deployed endpoint to a compatible ChatGPT workspace/client and verify the full tool round trip.
