@@ -70,7 +70,8 @@ function trimRun(run) {
     finishedAt: run.finishedAt || null,
     result: run.result || null,
     summary: run.summary || null,
-    error: run.error || null
+    error: run.error || null,
+    intervention: run.intervention ? { provider: run.intervention.provider, reason: run.intervention.reason, url: run.intervention.url, detectedAt: run.intervention.detectedAt, requestedAt: run.intervention.requestedAt } : null
   };
 }
 
@@ -101,12 +102,22 @@ async function startRun(profileId, checkNames) {
   await writeFile(runConfigPath, JSON.stringify({ ...config, checks: selected }, null, 2));
   const record = {
     id, profile: profileId, status: 'running', startedAt: new Date().toISOString(),
-    runDir, evidenceDir, result: null, summary: null
+    runDir, evidenceDir, result: null, summary: null, intervention: null
   };
   runs.set(id, record);
   pruneRuns();
 
-  record.promise = runVerification({ configPath: runConfigPath, outputDir: evidenceDir })
+  record.promise = runVerification({
+    configPath: runConfigPath, outputDir: evidenceDir, runId: id,
+    onIntervention: async challenge => {
+      record.status = 'intervention_required';
+      record.intervention = { ...challenge, page: challenge.page, requestedAt: new Date().toISOString() };
+      await writeFile(join(evidenceDir, 'human-intervention.png'), await challenge.page.screenshot({ fullPage: false }));
+      await new Promise(resolve => { record.intervention.resolve = resolve; });
+      record.intervention = null;
+      record.status = 'running';
+    }
+  })
     .then(report => {
       record.status = 'completed';
       record.finishedAt = new Date().toISOString();
@@ -213,6 +224,67 @@ function createMcpServer() {
   }, async ({ run_id }) => ({
     content: [{ type: 'text', text: JSON.stringify(trimRun(getRun(run_id)), null, 2) }]
   }));
+
+
+  server.registerTool('get_intervention_screenshot', {
+    title: 'View pending security challenge',
+    description: 'Return a screenshot of the browser while a verification run is paused for human intervention.',
+    inputSchema: z.object({ run_id: z.string().uuid() })
+  }, async ({ run_id }) => {
+    const run = getRun(run_id);
+    if (run.status !== 'intervention_required' || !run.intervention?.page) throw new Error('This run is not waiting for human intervention.');
+    const data = await run.intervention.page.screenshot();
+    return { content: [{ type: 'image', data: data.toString('base64'), mimeType: 'image/png' }] };
+  });
+
+  server.registerTool('interact_with_intervention', {
+    title: 'Interact with pending browser challenge',
+    description: 'Perform a limited, user-directed browser interaction on the paused challenge page. Supports clicking a visible selector, clicking viewport coordinates, filling a visible field, typing text, or pressing a key. Does not execute scripts or navigate to arbitrary URLs.',
+    inputSchema: z.object({
+      run_id: z.string().uuid(),
+      action: z.enum(['click', 'click_coordinates', 'fill', 'type', 'press']),
+      selector: z.string().max(500).optional(),
+      text: z.string().max(2000).optional(),
+      x: z.number().int().min(0).max(4096).optional(),
+      y: z.number().int().min(0).max(4096).optional(),
+      key: z.string().max(40).optional()
+    })
+  }, async ({ run_id, action, selector, text, x, y, key }) => {
+    const run = getRun(run_id);
+    const page = run.intervention?.page;
+    if (run.status !== 'intervention_required' || !page) throw new Error('This run is not waiting for human intervention.');
+    if (action === 'click') {
+      if (!selector) throw new Error('selector is required for click.');
+      await page.locator(selector).first().click({ timeout: 5000 });
+    } else if (action === 'click_coordinates') {
+      if (x == null || y == null) throw new Error('x and y are required for coordinate clicks.');
+      const viewport = page.viewportSize();
+      if (!viewport || x >= viewport.width || y >= viewport.height) throw new Error('Coordinates must be inside the browser viewport.');
+      await page.mouse.click(x, y);
+    } else if (action === 'fill') {
+      if (!selector || text == null) throw new Error('selector and text are required for fill.');
+      await page.locator(selector).first().fill(text, { timeout: 5000 });
+    } else if (action === 'type') {
+      if (text == null) throw new Error('text is required for type.');
+      await page.keyboard.type(text);
+    } else if (action === 'press') {
+      if (!key) throw new Error('key is required for press.');
+      await page.keyboard.press(key);
+    }
+    const data = await page.screenshot();
+    return { content: [{ type: 'text', text: 'Interaction completed. Review the updated challenge screenshot.' }, { type: 'image', data: data.toString('base64'), mimeType: 'image/png' }] };
+  });
+
+  server.registerTool('resume_after_intervention', {
+    title: 'Resume verification after human intervention',
+    description: 'Signal that the user has completed the security challenge and allow the original verification run to continue.',
+    inputSchema: z.object({ run_id: z.string().uuid() })
+  }, async ({ run_id }) => {
+    const run = getRun(run_id);
+    if (run.status !== 'intervention_required' || !run.intervention?.resolve) throw new Error('This run is not waiting for human intervention.');
+    run.intervention.resolve();
+    return { content: [{ type: 'text', text: JSON.stringify({ runId: run_id, status: 'resuming' }) }] };
+  });
 
   server.registerTool('get_run_report', {
     title: 'Get verification report',
