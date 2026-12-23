@@ -6,9 +6,11 @@ import { dirname, join, resolve } from 'node:path';
 const now = () => new Date().toISOString();
 
 const challengePatterns = [
-  /checking your browser/i, /verify you are human/i, /security verification/i,
-  /complete the captcha/i, /unusual traffic/i, /attention required/i,
-  /cf-chl-/i, /challenge-platform/i, /are you a robot/i
+  /checking your browser/i, /just a moment/i, /verify you are human/i,
+  /security verification/i, /complete the captcha/i, /unusual traffic/i,
+  /attention required/i, /additional verification required/i,
+  /cf-chl-/i, /challenge-platform/i, /are you a robot/i,
+  /human verification/i, /confirm you are not a robot/i
 ];
 
 async function detectSecurityChallenge(page) {
