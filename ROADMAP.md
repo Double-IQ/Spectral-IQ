@@ -49,6 +49,16 @@
 A run is only a verification result for the exact URL, commit/deployment, browser, profile, and time recorded in its evidence. A green result must never be presented as proof of checks that were not actually executed.
 
 
+## Human-in-the-loop browser intervention
+
+- [x] Add challenge detection for common Cloudflare and generic human-verification interstitials.
+- [x] Preserve the active Playwright page/context while a run is paused.
+- [x] Expose challenge screenshots and constrained user-directed browser actions over MCP.
+- [x] Expose an explicit resume operation so the original run continues.
+- [ ] Add expiry/cancellation handling and automated challenge-detection tests.
+- [ ] Validate the full ChatGPT connector round trip against a controlled challenge fixture.
+- [ ] Confirm hosted deployment and ChatGPT connector support before describing the feature as available to end users.
+
 ## MCP tool delivery
 
 - [x] Add local stdio MCP server for compatible desktop/agent clients.
