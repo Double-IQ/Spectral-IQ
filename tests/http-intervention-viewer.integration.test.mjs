@@ -85,7 +85,7 @@ test('HTTP intervention viewer lets the user operate and resume the paused brows
       headers: {
         authorization: 'Bearer ' + token,
         'content-type': 'application/json',
-        accept: 'application/json, text/event-stream'
+        accept: 'application/json'
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: ++requestId, method, params })
     });
