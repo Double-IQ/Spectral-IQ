@@ -55,7 +55,8 @@ A run is only a verification result for the exact URL, commit/deployment, browse
 - [x] Preserve the active Playwright page/context while a run is paused.
 - [x] Expose challenge screenshots and constrained user-directed browser actions over MCP.
 - [x] Expose an explicit resume operation so the original run continues.
-- [ ] Add expiry/cancellation handling and automated challenge-detection tests.
+- [x] Add automatic intervention expiry and automated challenge-detection coverage.
+- [ ] Add explicit user cancellation for a paused run.
 - [ ] Validate the full ChatGPT connector round trip against a controlled challenge fixture.
 - [ ] Confirm hosted deployment and ChatGPT connector support before describing the feature as available to end users.
 
