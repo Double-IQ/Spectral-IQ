@@ -19,11 +19,14 @@ test('MCP server advertises on-demand tools and the GaugeIQ profile', async () =
     const { tools } = await client.listTools();
     const names = tools.map(tool => tool.name).sort();
     assert.deepEqual(names, [
+      'get_intervention_screenshot',
       'get_run_report',
       'get_run_screenshot',
       'get_run_status',
       'list_profiles',
       'list_run_evidence',
+      'interact_with_intervention',
+      'resume_after_intervention',
       'start_verification'
     ]);
 
