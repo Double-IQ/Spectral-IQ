@@ -109,7 +109,7 @@ test('HTTP intervention viewer lets the user operate and resume the paused brows
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const dataLine = buffer.split('\\n').find(line => line.startsWith('data:'));
+        const dataLine = buffer.split('\n').find(line => line.startsWith('data:'));
         if (dataLine) payload = JSON.parse(dataLine.slice(5).trim());
       }
     } finally {
