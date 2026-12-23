@@ -85,11 +85,13 @@ test('HTTP intervention viewer lets the user operate and resume the paused brows
       headers: {
         authorization: 'Bearer ' + token,
         'content-type': 'application/json',
-        accept: 'application/json'
+        accept: 'application/json, text/event-stream'
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: ++requestId, method, params })
     });
-    const payload = await response.json();
+    const raw = await response.text();
+    const dataLine = raw.split('\\n').find(line => line.startsWith('data:'));
+    const payload = dataLine ? JSON.parse(dataLine.slice(5).trim()) : JSON.parse(raw);
     assert.ok(response.ok, JSON.stringify(payload));
     return payload.result;
   }
