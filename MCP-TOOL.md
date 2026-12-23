@@ -10,8 +10,17 @@ SpectraIQ exposes an authenticated Model Context Protocol (MCP) server so compat
 - `get_run_report`: retrieve the completed result, individual check outcomes and diagnostic counts.
 - `list_run_evidence`: list generated screenshots, reports, motion captures and videos.
 - `get_run_screenshot`: return a selected PNG screenshot directly as an image.
+- `get_intervention_screenshot`: show the active page when a security challenge pauses a run.
+- `interact_with_intervention`: perform limited click, coordinate-click, fill, type, or key actions on that page.
+- `resume_after_intervention`: resume the original run after the user completes the challenge.
 
-There are no timers, schedules, background polling loops or automatic production checks in the MCP service. A run starts only after a caller invokes `start_verification`.
+There are no timers, schedules, background polling loops or automatic production checks in the MCP service.
+
+## Human intervention
+
+When the runner detects a likely Cloudflare or generic human-verification interstitial, it pauses the same browser session instead of recording an ordinary test failure. The run status becomes `intervention_required`. The assistant can retrieve a screenshot, use the constrained interaction tool in response to the user's direction, and call `resume_after_intervention` once the challenge is complete. The browser context remains alive throughout the pause.
+
+The interaction API deliberately excludes arbitrary JavaScript execution and arbitrary navigation. Challenge detection is heuristic and may need profile-specific tuning. CAPTCHA providers may prohibit automated solving; the user must complete any challenge themselves, and the assistant should not attempt to bypass it. A run starts only after a caller invokes `start_verification`.
 
 ## Local stdio mode
 
