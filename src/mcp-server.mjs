@@ -496,12 +496,12 @@ async function startHttp() {
       outgoing.end(JSON.stringify({ error: 'Unauthorized' }));
       return;
     }
-    if (incoming.method !== 'POST') {
-      outgoing.writeHead(405, { allow: 'POST' }).end();
+    if (!['POST', 'GET', 'DELETE'].includes(incoming.method)) {
+      outgoing.writeHead(405, { allow: 'GET, POST, DELETE' }).end();
       return;
     }
     try {
-      const body = await readBody(incoming);
+      const body = incoming.method === 'POST' ? await readBody(incoming) : undefined;
       const headers = new Headers();
       for (const [key, value] of Object.entries(incoming.headers)) {
         if (value !== undefined && !['connection', 'transfer-encoding', 'host'].includes(key.toLowerCase())) {
@@ -509,7 +509,7 @@ async function startHttp() {
         }
       }
       const request = new Request(`http://localhost${incoming.url}`, {
-        method: 'POST', headers, body, duplex: 'half'
+        method: incoming.method, headers, ...(body !== undefined ? { body, duplex: 'half' } : {})
       });
       const response = await mcpHandler.fetch(request);
       outgoing.writeHead(response.status, Object.fromEntries(response.headers.entries()));
