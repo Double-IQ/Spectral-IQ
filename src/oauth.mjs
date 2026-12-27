@@ -166,7 +166,7 @@ export function createOAuthHandler({ publicUrl, ownerSecret, dataDir }) {
       let form;
       try { form = await readForm(req); } catch { send(res, 413, { error: 'invalid_request' }); return true; }
       const nonce = form.get('nonce') || '';
-      const cookie = (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('spectraiq_oauth='))?.slice(15) || '';
+      const cookie = (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('spectraiq_oauth='))?.slice('spectraiq_oauth='.length) || '';
       const transaction = pending.get(nonce);
       pending.delete(nonce);
       if (!transaction || !safeEqual(cookie, nonce) || Date.now() - transaction.created > CODE_TTL * 1000) {
