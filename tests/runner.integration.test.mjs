@@ -90,6 +90,7 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
       baseUrl,
       checks: [
         { name: 'Heading is visible', type: 'visible', selector: 'h1' },
+        { name: 'Wait checks support more than ten seconds', type: 'wait', ms: 10050 },
         {
           name: 'Button interaction updates page',
           type: 'click',
@@ -117,8 +118,10 @@ test('runs a real browser journey and writes inspectable evidence', async () => 
     const report = await runVerification({ configPath, outputDir, baseUrlOverride: null });
     assert.equal(report.result, 'passed');
     assert.equal(report.summary.failed, 0);
-    assert.equal(report.summary.passed, 7);
+    assert.equal(report.summary.passed, 8);
     assert.ok(report.finalScreenshot, 'final screenshot path should be recorded');
+    const longWaitCheck = report.checks.find(check => check.name === 'Wait checks support more than ten seconds');
+    assert.equal(longWaitCheck?.details?.waitedMs, 10050);
 
     const files = await readdir(outputDir);
     assert.ok(files.includes('final-page.png'), 'final screenshot should exist');

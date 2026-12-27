@@ -402,8 +402,10 @@ async function executeCheck(page, check, config, outputDir, index) {
       return { filled: check.selector };
     }
     case 'wait': {
-      await page.waitForTimeout(Math.min(Number(check.ms ?? 500), 10000));
-      return { waitedMs: Math.min(Number(check.ms ?? 500), 10000) };
+      const requestedMs = Number(check.ms ?? 500);
+      const waitedMs = Number.isFinite(requestedMs) ? Math.max(0, Math.min(requestedMs, 900000)) : 500;
+      await page.waitForTimeout(waitedMs);
+      return { waitedMs };
     }
     case 'screenshot': return { screenshotRequested: true };
     case 'motion': return executeMotionCheck(page, check, config, outputDir, index);
