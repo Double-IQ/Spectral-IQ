@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -201,7 +201,6 @@ export function createOAuthHandler({ publicUrl, ownerSecret, dataDir }) {
         const record = codes.get(code);
         codes.delete(code);
         const verifier = form.get('code_verifier') || '';
-        const challenge = b64(createHmac('sha256', '').update(verifier).digest()); // replaced below with SHA-256
         const actualChallenge = createHashChallenge(verifier);
         if (!record || Date.now() - record.created > CODE_TTL * 1000 || form.get('client_id') !== record.clientId ||
             form.get('redirect_uri') !== record.redirectUri || form.get('resource') !== resource ||
