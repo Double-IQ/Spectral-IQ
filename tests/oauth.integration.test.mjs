@@ -42,7 +42,7 @@ test('OAuth discovery advertises ChatGPT-compatible PKCE and CIMD metadata', asy
   }
 });
 
-test('OAuth resource server rejects malformed, expired, and wrong-audience tokens', () => {
+test('OAuth resource server rejects malformed and empty bearer tokens', () => {
   const config = {
     publicUrl: 'https://spectraiq-mcp-production.up.railway.app',
     ownerSecret: 'test-owner-secret-that-is-at-least-32-characters-long'
