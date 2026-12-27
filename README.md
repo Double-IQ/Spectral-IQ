@@ -26,6 +26,7 @@ The project is intended to be reusable by independent developers, teams, and org
 - Real Chromium browser sessions powered by Playwright.
 - Configurable application targets and smoke-test journeys.
 - Page-load, navigation, selector, interaction, and content assertions.
+- Timed wait checks up to 15 minutes for post-deployment data-rollover verification.
 - JavaScript console and uncaught page-error capture.
 - Same-origin request failures and selected API response checks.
 - Screenshots on success and failure, with optional traces and video.
