@@ -406,7 +406,7 @@ async function startHttp() {
       return;
     }
     if (!tokenMatches(incoming)) {
-      outgoing.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer realm="spectraiq", resource_metadata="' + process.env.SPECTRAIQ_PUBLIC_URL.replace(/\\/+$/, '') + '/.well-known/oauth-protected-resource"' });
+      outgoing.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer realm="spectraiq", resource_metadata="' + process.env.SPECTRAIQ_PUBLIC_URL.replace(/\/+$/, '') + '/.well-known/oauth-protected-resource"' });
       outgoing.end(JSON.stringify({ error: 'Unauthorized' }));
       return;
     }
