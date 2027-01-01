@@ -2,62 +2,38 @@
 
 **See it. Test it. Trust it.**
 
-SpectraIQ is an evidence-first browser verification platform for websites and web applications. It opens the real deployed application in a real browser, exercises configured user journeys, inspects browser and network behaviour, and produces screenshots plus machine-readable reports.
+SpectraIQ is a private, owner-operated browser verification dashboard. It opens the real deployed application in Chromium, executes configured checks, captures screenshots and browser diagnostics, and produces evidence-backed reports.
 
-> If it can't see it, it can't sign it off.
+## Use the private dashboard
 
-## Why SpectraIQ exists
+Deploy the service to Railway (or another Node 20+ host), set an owner secret of at least 32 characters in `SPECTRAIQ_OWNER_TOKEN`, and set `SPECTRAIQ_PUBLIC_URL` to the public HTTPS origin. Open the service URL, enter the owner key, select an application profile, and start a verification. The key is held in browser session storage and sent only to the same-origin private API.
 
-A successful build or deployment does not prove that the application works for its users. SpectraIQ is designed to verify the running application itself—not merely source code, mocked pages, or server responses.
+The public `/health` endpoint reports service health only. All profile, run, report, and evidence APIs require the owner bearer token. Human-verification pauses provide a separate short-lived viewer link so the owner can complete the challenge in the same live browser session.
 
-The project is intended to be reusable by independent developers, teams, and organisations. GaugeIQ will be the first integration, not a hard-coded dependency.
+## Local development
 
-## Product principles
+Requirements: Node.js 20+ and Playwright Chromium.
 
-- **Evidence before status:** every important result should link to the screenshot, browser event, response, or assertion that supports it.
-- **Test the deployed experience:** run against the actual target URL in a real browser.
-- **Useful failures:** identify what failed, where it failed, and preserve enough evidence to diagnose it.
-- **Reusable by design:** support different applications through configuration rather than application-specific code.
-- **Safe by default:** secrets stay in the CI secret store; redact credentials and sensitive values from reports.
-- **Accessible and affordable:** prioritise open standards, open-source tooling, and GitHub Actions compatibility.
+```sh
+npm install
+npx playwright install chromium
+SPECTRAIQ_OWNER_TOKEN="$(openssl rand -hex 32)" npm start
+```
 
-## Planned capabilities
+Open http://localhost:3333. Profiles are read from `profiles/`; evidence is stored in `.spectraiq/` by default. Set `SPECTRAIQ_PROFILES_DIR` and `SPECTRAIQ_DATA_DIR` to change those locations.
 
-- Real Chromium browser sessions powered by Playwright.
-- Configurable application targets and smoke-test journeys.
-- Page-load, navigation, selector, interaction, and content assertions.
-- Timed wait checks up to 15 minutes for post-deployment data-rollover verification.
-- JavaScript console and uncaught page-error capture.
-- Same-origin request failures and selected API response checks.
-- Screenshots on success and failure, with optional traces and video.
-- JSON results and a readable HTML/Markdown report.
-- Reusable GitHub Actions workflow and command-line runner.
-- Scheduled checks and post-deployment verification.
-- Optional visual regression comparisons.
-- Target-scoped motion verification for animated maps, charts, dashboards, and other live interface regions, using two irregularly sampled observation rounds and compact screenshot evidence. Video diagnostics are reserved for ambiguous motion results or explicit requests; ordinary status, data, and interaction failures do not trigger video.
+## Security and operation
 
-See [MOTION-VERIFICATION.md](MOTION-VERIFICATION.md) for the proposed motion-testing design.
+- No MCP endpoint, OAuth flow, public account system, or third-party connector.
+- No scheduled or recurring checks; a run starts only when the owner presses **Run checks**.
+- The owner key is required for every operational API request.
+- The intervention viewer uses a per-run random token and expires with the challenge.
+- Keep the data directory on persistent storage if run evidence must survive restarts.
+- Never expose the owner key or share it with other people.
 
-## MCP tool interface
+## Project principles
 
-SpectraIQ now includes an MCP server with both local stdio and authenticated remote Streamable HTTP transports. Compatible assistants can list registered application profiles, start a single on-demand run, poll its status, and retrieve its report. Callers can select exact checks by name; they cannot submit arbitrary URLs, paths, shell commands, or scripts.
-
-The MCP service is deliberately **on-demand only**. It has no schedule, timer, or recurring check loop. The remote service is private: only requests carrying the owner's secret bearer token can use the verification tools. ChatGPT OAuth and public third-party account connections are not included. When a website presents a human-verification challenge, SpectraIQ pauses the existing browser session and provides a short-lived, token-protected interactive viewer link so the owner can complete the challenge directly. See [MCP-TOOL.md](MCP-TOOL.md) for deployment details.
-
-## Initial architecture
-
-1. **Runner:** a Node.js command-line application that launches Playwright and executes a test profile.
-2. **Profiles:** version-controlled configuration describing URLs, checks, journeys, and evidence settings.
-3. **Evidence:** timestamped screenshots, structured JSON, and a concise report.
-4. **GitHub integration:** a reusable workflow that runs the verifier and publishes evidence as workflow artifacts.
-5. **Future hosted layer:** an optional service for teams that want centralised projects, history, notifications, and collaboration. The core runner must remain useful without it.
-
-## Quick status
-
-This repository is being bootstrapped. The first milestone is a dependable local and GitHub Actions smoke-test runner. No production application should be described as verified until a real browser run has completed and its evidence has been inspected.
-
-See [ROADMAP.md](ROADMAP.md) for delivery milestones and [CONTRIBUTING.md](CONTRIBUTING.md) for development guidance.
-
-## Licence
-
-The project is intended to be released under the MIT License. The licence file will be added with the initial implementation.
+- Evidence before status: screenshots, browser events and assertions support results.
+- Test the deployed experience in a real browser.
+- Preserve useful failures and diagnostics.
+- Configure applications through profiles, not hard-coded app-specific logic.
