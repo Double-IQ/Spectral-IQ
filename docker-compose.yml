@@ -6,9 +6,8 @@ services:
       - "${PORT:-3333}:3333"
     environment:
       PORT: "3333"
-      SPECTRAIQ_MCP_HOST: "0.0.0.0"
-      SPECTRAIQ_MCP_TRANSPORT: "http"
-      SPECTRAIQ_MCP_TOKEN: ${SPECTRAIQ_MCP_TOKEN:?Set a long random SPECTRAIQ_MCP_TOKEN in your environment}
+      SPECTRAIQ_OWNER_TOKEN: ${SPECTRAIQ_OWNER_TOKEN:?Set a long random SPECTRAIQ_OWNER_TOKEN in your environment}
+      SPECTRAIQ_PUBLIC_URL: ${SPECTRAIQ_PUBLIC_URL:-http://localhost:3333}
       SPECTRAIQ_PROFILES_DIR: /data/profiles
       SPECTRAIQ_DATA_DIR: /data/run-data
     volumes:
