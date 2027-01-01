@@ -42,7 +42,7 @@ See [MOTION-VERIFICATION.md](MOTION-VERIFICATION.md) for the proposed motion-tes
 
 SpectraIQ now includes an MCP server with both local stdio and authenticated remote Streamable HTTP transports. Compatible assistants can list registered application profiles, start a single on-demand run, poll its status, and retrieve its report. Callers can select exact checks by name; they cannot submit arbitrary URLs, paths, shell commands, or scripts.
 
-The MCP service is deliberately **on-demand only**. It has no schedule, timer, or recurring check loop. The authenticated remote service is deployed on Railway. When a website presents a human-verification challenge, SpectraIQ pauses the existing browser session and provides a short-lived, token-protected interactive viewer link so the user can complete the challenge directly. See [MCP-TOOL.md](MCP-TOOL.md) for deployment and connection details.
+The MCP service is deliberately **on-demand only**. It has no schedule, timer, or recurring check loop. The remote service is private: only requests carrying the owner's secret bearer token can use the verification tools. ChatGPT OAuth and public third-party account connections are not included. When a website presents a human-verification challenge, SpectraIQ pauses the existing browser session and provides a short-lived, token-protected interactive viewer link so the owner can complete the challenge directly. See [MCP-TOOL.md](MCP-TOOL.md) for deployment details.
 
 ## Initial architecture
 
