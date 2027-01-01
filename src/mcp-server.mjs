@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http';
-import { randomUUID, randomBytes } from 'node:crypto';
+import { randomUUID, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile, readdir, mkdir, writeFile, stat } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
 import { runVerification } from './runner.mjs';
 import { createInterventionViewerHandler } from './intervention-viewer.mjs';
+import { createOAuthHandler, verifyOAuthAccessToken } from './oauth.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PROFILE_DIR = resolve(process.env.SPECTRAIQ_PROFILES_DIR || join(ROOT, 'profiles'));
@@ -358,6 +359,7 @@ function tokenMatches(request) {
   const authorization = request.headers.authorization || '';
   const supplied = authorization.toLowerCase().startsWith('bearer ') ? authorization.slice(7).trim() : '';
   if (!expected || !supplied) return false;
+  if (verifyOAuthAccessToken(supplied, { publicUrl: process.env.SPECTRAIQ_PUBLIC_URL, ownerSecret: expected })) return true;
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);
   return a.length === b.length && timingSafeEqual(a, b);
@@ -376,10 +378,15 @@ async function startHttp() {
   if (!process.env.SPECTRAIQ_MCP_TOKEN || process.env.SPECTRAIQ_MCP_TOKEN.length < 32) {
     throw new Error('Set SPECTRAIQ_MCP_TOKEN to a random secret of at least 32 characters before starting HTTP mode.');
   }
+  if (!process.env.SPECTRAIQ_PUBLIC_URL || !process.env.SPECTRAIQ_PUBLIC_URL.startsWith('https://')) {
+    throw new Error('Set SPECTRAIQ_PUBLIC_URL to the public HTTPS origin before starting OAuth-enabled HTTP mode.');
+  }
+  const handleOAuth = createOAuthHandler({ publicUrl: process.env.SPECTRAIQ_PUBLIC_URL, ownerSecret: process.env.SPECTRAIQ_MCP_TOKEN, dataDir: DATA_DIR });
   const host = process.env.SPECTRAIQ_MCP_HOST || '127.0.0.1';
   const port = Number(process.env.PORT || process.env.SPECTRAIQ_MCP_PORT || 3333);
   const httpServer = createServer(async (incoming, outgoing) => {
     const requestUrl = new URL(incoming.url, 'http://' + (incoming.headers.host || 'localhost'));
+    if (await handleOAuth(incoming, outgoing, requestUrl)) return;
     if (requestUrl.pathname.startsWith('/intervention/')) {
       try {
         if (await handleInterventionRequest(incoming, outgoing, requestUrl)) return;
@@ -399,7 +406,7 @@ async function startHttp() {
       return;
     }
     if (!tokenMatches(incoming)) {
-      outgoing.writeHead(401, { 'content-type': 'application/json' });
+      outgoing.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer realm="spectraiq", resource_metadata="' + process.env.SPECTRAIQ_PUBLIC_URL.replace(/\/+$/, '') + '/.well-known/oauth-protected-resource"' });
       outgoing.end(JSON.stringify({ error: 'Unauthorized' }));
       return;
     }
